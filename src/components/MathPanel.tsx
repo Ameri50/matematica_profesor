@@ -6,14 +6,15 @@ import { MathfieldElement } from 'mathlive'
 import { createRecognitionImage } from '../canvas/recognitionImage'
 import type { Stroke } from '../canvas/types'
 import { compileGraph } from '../math/graph'
+import { createGraphImage } from '../math/graphImage'
 
 MathfieldElement.fontsDirectory = '/mathlive-fonts'
 MathfieldElement.keypressSound = null
 MathfieldElement.plonkSound = null
 
-type Props = { strokes: Stroke[]; onClose: () => void }
+type Props = { strokes: Stroke[]; onClose: () => void; onInsertGraph: (src: string) => void }
 
-export function MathPanel({ strokes, onClose }: Props) {
+export function MathPanel({ strokes, onClose, onInsertGraph }: Props) {
   const fieldContainer = useRef<HTMLDivElement>(null)
   const field = useRef<MathfieldElement | null>(null)
   const graphContainer = useRef<HTMLDivElement>(null)
@@ -121,6 +122,15 @@ export function MathPanel({ strokes, onClose }: Props) {
     }
   }
 
+  const insertGraph = () => {
+    if (!graph) return
+    try {
+      onInsertGraph(createGraphImage(graph))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'No se pudo insertar el gráfico.')
+    }
+  }
+
   return (
     <section className="math-panel" aria-label="Reconocer y graficar">
       <div className="math-panel-heading">
@@ -138,6 +148,8 @@ export function MathPanel({ strokes, onClose }: Props) {
           <div className="math-field-container" ref={fieldContainer} />
           <p>Comprueba y corrige la expresión antes de graficar. La escritura original permanece intacta.</p>
           <button className="primary-button" onClick={showGraph} disabled={!latex.trim()}>Graficar función</button>
+          {graph && <button className="outline-button insert-graph" onClick={insertGraph}>Insertar gráfica en la pizarra</button>}
+          {graph && <p>Se insertará la vista inicial de la función. Luego puedes moverla con la herramienta de selección.</p>}
           <p className="math-hint">Admite y = f(x) o una expresión en x. Ejemplos: y = x² - 3, sin(x), 1/x.</p>
           {error && <p className="storage-error" role="alert">{error}</p>}
         </div>

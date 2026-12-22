@@ -1,19 +1,26 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser,
-  Hand, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
+  ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileUp,
+  Hand, Maximize2, Minimize2, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
-import type { BoardHandle, Page, Stroke, Tool } from './canvas/types'
+import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
 import { loadPages, savePages } from './services/storage'
 import './App.css'
 
 const MathPanel = lazy(() => import('./components/MathPanel').then((module) => ({ default: module.MathPanel })))
 const makePage = (): Page => ({ id: crypto.randomUUID(), strokes: [] })
 const colors = ['#25334f', '#3b69e6', '#e75d57', '#12a886', '#e1a632']
+const boardStyles: { value: BoardStyle; label: string }[] = [
+  { value: 'dots', label: 'Puntos' }, { value: 'grid', label: 'Cuadriculado' },
+  { value: 'lines', label: 'Rayado' }, { value: 'blank', label: 'Blanco' },
+  { value: 'paper', label: 'Papel crema' },
+]
 
-type History = { past: Stroke[][]; future: Stroke[][] }
+type Content = { strokes: Stroke[]; graphs: BoardImage[] }
+type History = { past: Content[]; future: Content[] }
 const emptyHistory = (): History => ({ past: [], future: [] })
+const contentOf = (page: Page): Content => ({ strokes: page.strokes, graphs: page.graphs ?? [] })
 
 function App() {
   const [pages, setPages] = useState<Page[]>([])
@@ -26,11 +33,16 @@ function App() {
   const [penOnly, setPenOnly] = useState(false)
   const [lastPointer, setLastPointer] = useState('Aún no detectado')
   const [scale, setScale] = useState(1)
-  const [grid, setGrid] = useState(true)
   const [histories, setHistories] = useState<Record<string, History>>({})
   const [help, setHelp] = useState(false)
   const [showMath, setShowMath] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [importNotice, setImportNotice] = useState('')
   const boardRef = useRef<BoardHandle>(null)
+  const canvasContainerRef = useRef<HTMLDivElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   const saveQueue = useRef(Promise.resolve())
   const page = pages.find((item) => item.id === pageId)
   const pageIndex = pages.findIndex((item) => item.id === pageId)
@@ -63,26 +75,33 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [pages, loaded])
 
-  const commit = useCallback((strokes: Stroke[]) => {
+  useEffect(() => {
+    if (!pageId) return
+    const background = page?.background
+    const container = canvasContainerRef.current
+    setScale(background && container ? Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height)) : 1)
+  }, [pageId, page?.background])
+
+  const commit = useCallback((strokes: Stroke[], graphs: BoardImage[]) => {
     if (!page) return
     setHistories((previous) => ({
       ...previous,
-      [page.id]: { past: [...(previous[page.id]?.past ?? []), page.strokes].slice(-50), future: [] },
+      [page.id]: { past: [...(previous[page.id]?.past ?? []), contentOf(page)].slice(-50), future: [] },
     }))
-    setPages((previous) => previous.map((item) => item.id === page.id ? { ...item, strokes } : item))
+    setPages((previous) => previous.map((item) => item.id === page.id ? { ...item, strokes, graphs } : item))
   }, [page])
 
   const undo = () => {
     if (!page || history.past.length === 0) return
     const previous = history.past[history.past.length - 1]
-    setPages((items) => items.map((item) => item.id === page.id ? { ...item, strokes: previous } : item))
-    setHistories((items) => ({ ...items, [page.id]: { past: history.past.slice(0, -1), future: [page.strokes, ...history.future] } }))
+    setPages((items) => items.map((item) => item.id === page.id ? { ...item, ...previous } : item))
+    setHistories((items) => ({ ...items, [page.id]: { past: history.past.slice(0, -1), future: [contentOf(page), ...history.future] } }))
   }
   const redo = () => {
     if (!page || history.future.length === 0) return
     const [next, ...future] = history.future
-    setPages((items) => items.map((item) => item.id === page.id ? { ...item, strokes: next } : item))
-    setHistories((items) => ({ ...items, [page.id]: { past: [...history.past, page.strokes], future } }))
+    setPages((items) => items.map((item) => item.id === page.id ? { ...item, ...next } : item))
+    setHistories((items) => ({ ...items, [page.id]: { past: [...history.past, contentOf(page)], future } }))
   }
   const addPage = () => {
     const next = makePage()
@@ -102,6 +121,40 @@ function App() {
     })
   }
 
+  const insertGraph = (src: string) => {
+    if (!page || !boardRef.current) return
+    const position = boardRef.current.graphPosition()
+    const graph = { id: crypto.randomUUID(), src, ...position }
+    commit(page.strokes, [...(page.graphs ?? []), graph])
+    setShowMath(false)
+    setTool('select')
+  }
+
+  const importFile = async (file: File) => {
+    setImportError('')
+    setImportNotice('')
+    setImporting(true)
+    try {
+      const { importDocument } = await import('./services/importDocument')
+      const imported = await importDocument(file)
+      setPages((items) => [...items, ...imported])
+      setPageId(imported[0].id)
+      if (/\.docx$/i.test(file.name)) setImportNotice('Word se convierte a páginas de imagen: el diseño y algunas fórmulas u objetos pueden cambiar o no aparecer. Comprueba el documento original.')
+      setShowMath(false)
+    } catch (reason) {
+      setImportError(reason instanceof Error ? `No se pudo importar el archivo: ${reason.message}` : 'No se pudo importar el archivo.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!expanded) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded])
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -116,17 +169,25 @@ function App() {
           <div className="workspace-card"><span className="workspace-icon">✳</span><div><strong>Pizarra principal</strong><small>Guardada en tu dispositivo</small></div></div>
           <div className="sidebar-heading pages-heading"><span>PÁGINAS</span><button className="icon-btn small" aria-label="Añadir página" onClick={addPage} disabled={!loaded}><Plus size={17} /></button></div>
           <div className="page-list">
-            {pages.map((item, index) => <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span><strong>Página {index + 1}</strong><small>{item.strokes.length} trazos</small></span></button>)}
+            {pages.map((item, index) => <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
           </div>
           <div className="sidebar-bottom"><span className="status-dot" /> Funciona sin conexión <small>Los cambios se guardan en este dispositivo.</small></div>
         </aside>
 
-        <section className="board-area" aria-label="Pizarra">
+        <section className={`board-area ${expanded ? 'board-expanded' : ''}`} aria-label="Pizarra">
           <div className="board-header">
             <div><div className="breadcrumb">MI PIZARRA <span>/</span> PÁGINA {pageIndex + 1}</div><h1>Pizarra de clase <span>✦</span></h1><p>Un espacio para explicar, explorar y aprender.</p></div>
-            <div className="header-buttons"><button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button><button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button></div>
+            <div className="header-buttons">
+              <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
+              <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
+              <button className="outline-button" aria-label="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={17} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
+              <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={() => setExpanded((value) => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
+              <button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button>
+            </div>
           </div>
           {saveState.startsWith('No se pudo') && <p className="storage-error" role="alert">{saveState}</p>}
+          {importError && <p className="storage-error" role="alert">{importError}</p>}
+          {importNotice && <p className="import-notice" role="status">{importNotice}</p>}
           <div className="board-frame">
             <div className="toolbar">
               <div className="tool-group">
@@ -142,18 +203,18 @@ function App() {
               <div className="toolbar-spacer" />
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
-            <div className="canvas-container">
-              {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} tool={tool} color={color} width={width} scale={scale} grid={grid} penOnly={penOnly} onCommit={commit} onPointerInfo={setLastPointer} />}
+            <div className="canvas-container" ref={canvasContainerRef}>
+              {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onPointerInfo={setLastPointer} />}
               {!loaded && <div className="loading-board">{saveState}</div>}
-              <div className="canvas-hint">✦ &nbsp; Tu próxima gran idea comienza aquí</div>
+              {page && !page.background && !page.strokes.length && !page.graphs?.length && <div className="canvas-hint">✦ &nbsp; Tu próxima gran idea comienza aquí</div>}
               <div className="canvas-controls">
-                <button aria-label="Alejar" onClick={() => setScale((n) => Math.max(.5, Math.round((n - .1) * 10) / 10))}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10))}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
+                <button aria-label="Alejar" onClick={() => setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10))}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10))}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
               </div>
+              {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsertGraph={insertGraph} /></Suspense>}
             </div>
-            <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="check-label"><input type="checkbox" checked={grid} onChange={(event) => setGrid(event.target.checked)} /> Cuadrícula</label></div>
+            <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>
           <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><label className="check-label"><input type="checkbox" checked={penOnly} onChange={(event) => setPenOnly(event.target.checked)} /> Solo lápiz (reduce contacto de palma)</label></div>
-          {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} /></Suspense>}
         </section>
       </main>
       {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe con lápiz, dedo o ratón. Usa el borrador para quitar trazos completos y la flecha para moverlos. La mano desplaza la pizarra.</p><p>Activa «Solo lápiz» si tu dispositivo identifica el lápiz como tal; podrás seguir usando la mano para desplazar. La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}

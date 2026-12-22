@@ -1,5 +1,7 @@
 export type Point = { x: number; y: number; pressure: number }
 export type Stroke = { id: string; color: string; width: number; points: Point[] }
-export type Page = { id: string; strokes: Stroke[] }
+export type BoardStyle = 'dots' | 'grid' | 'lines' | 'blank' | 'paper'
+export type BoardImage = { id: string; src: string; x: number; y: number; width: number; height: number }
+export type Page = { id: string; strokes: Stroke[]; graphs?: BoardImage[]; background?: BoardImage; style?: BoardStyle; title?: string }
 export type Tool = 'pen' | 'eraser' | 'select' | 'pan'
-export type BoardHandle = { resetView: () => void; exportPng: () => void }
+export type BoardHandle = { resetView: () => void; exportPng: () => void; graphPosition: () => { x: number; y: number; width: number; height: number } }

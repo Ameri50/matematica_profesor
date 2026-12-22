@@ -8,7 +8,7 @@ Los trazos originales no se modifican.
 
 ## Requisitos y ejecución
 
-Node.js 22.12+ o 20.19+ y npm. Desde la raíz:
+Node.js 22.18+ y npm. Desde la raíz:
 
 ```sh
 npm ci
@@ -39,6 +39,14 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   ejecuta en tu computadora, edición de la interpretación y gráfica de
   `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
   potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
+- Inserción de gráficas como imágenes en la página, con selección para moverlas,
+  borrador, deshacer/rehacer y guardado local. La imagen insertada muestra la
+  vista inicial; para modificar la función hay que generar otra gráfica.
+- Importación local de PDF y Word `.docx` para escribir encima; cada página
+  importada se añade a la pizarra como fondo. La resolución es manual: no se
+  reconocen ni resuelven automáticamente los ejercicios del documento.
+- Vista ampliada y fondos de puntos, cuadrícula, rayas, blanco o papel crema,
+  guardados por página.
 
 Los datos solo se guardan en el navegador y pueden perderse al limpiar los datos
 del sitio, usar modo privado o agotar el almacenamiento. La exportación PNG
@@ -77,7 +85,9 @@ backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
 Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
 página, pulsa **Reconocer y graficar**, después **Reconocer escritura**;
-revisa o corrige la fórmula y pulsa **Graficar función**. También puedes
+revisa o corrige la fórmula y pulsa **Graficar función** y **Insertar gráfica
+en la pizarra**. La selección permite mover la gráfica y el borrador eliminarla.
+También puedes
 escribir la expresión directamente en el editor sin usar reconocimiento.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su
 interpretación sin revisarla. No está diseñado para convertir párrafos.
@@ -100,6 +110,27 @@ la clave en la computadora, se puede iniciar Uvicorn con `--host 0.0.0.0`,
 a Internet: no incluye autenticación y otros equipos con acceso a él podrían
 usar el modelo. La conexión y el lápiz físico de la tablet todavía requieren
 pruebas reales.
+
+## Importar documentos y ampliar la pizarra
+
+Pulsa **Importar PDF o Word** y elige un PDF o archivo `.docx` de hasta 15 MB
+y 20 páginas. No se admiten archivos `.doc`. El procesamiento se hace en el
+navegador; los documentos importados y las anotaciones se guardan en este
+dispositivo. La importación puede consumir espacio de almacenamiento, y si
+se agota se muestra un error. Los PDF protegidos o dañados pueden no abrirse.
+
+Word se convierte a una representación simplificada: el diseño, los saltos de
+página, fórmulas de Word y otros objetos pueden cambiar o perderse. Comprueba
+siempre el documento original antes de utilizarlo en clase. Las páginas
+importadas son imágenes, no documentos editables; usa el lápiz para resolver
+encima y la herramienta mano para moverte. El reconocimiento solo interpreta
+los trazos de la página, no el texto impreso del documento.
+
+Usa **Agrandar pizarra** para ocupar la ventana (Esc o **Reducir** para
+salir) y el selector **Estilo de pizarra** para cambiar el fondo. El fondo de
+un documento importado puede cubrir el estilo. La exportación PNG incluye el
+contenido visible, pero no sustituye al archivo original ni guarda las demás
+páginas.
 
 ## Próximas fases
 

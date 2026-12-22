@@ -1,16 +1,18 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import type { BoardHandle, Point, Stroke, Tool } from './types'
+import type { BoardHandle, BoardImage, BoardStyle, Point, Stroke, Tool } from './types'
 
 type Props = {
   strokes: Stroke[]
+  graphs: BoardImage[]
+  background?: BoardImage
   tool: Tool
   color: string
   width: number
   scale: number
-  grid: boolean
+  style: BoardStyle
   penOnly: boolean
-  onCommit: (strokes: Stroke[]) => void
+  onCommit: (strokes: Stroke[], graphs: BoardImage[]) => void
   onPointerInfo: (text: string) => void
 }
 
@@ -21,8 +23,11 @@ type Gesture = {
   startOffset: { x: number; y: number }
   stroke?: Stroke
   selectedId?: string
+  selectedGraphId?: string
   original: Stroke[]
   current: Stroke[]
+  originalGraphs: BoardImage[]
+  currentGraphs: BoardImage[]
 }
 
 function distance(point: Point, a: Point, b: Point) {
@@ -60,12 +65,42 @@ function drawStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
   }
 }
 
+function drawBackground(ctx: CanvasRenderingContext2D, style: BoardStyle, width: number, height: number, offset: { x: number; y: number }, scale: number) {
+  ctx.fillStyle = style === 'paper' ? '#fffaf0' : '#fff'
+  ctx.fillRect(0, 0, width, height)
+  if (style === 'blank' || style === 'paper') return
+  const step = 24 * scale
+  const startX = ((offset.x % step) + step) % step
+  const startY = ((offset.y % step) + step) % step
+  ctx.strokeStyle = '#dce3f0'
+  ctx.fillStyle = '#dce3f0'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  if (style === 'dots') {
+    for (let x = startX; x < width; x += step) {
+      for (let y = startY; y < height; y += step) {
+        ctx.moveTo(x + 1, y); ctx.arc(x, y, 1, 0, Math.PI * 2)
+      }
+    }
+    ctx.fill()
+  } else {
+    for (let y = startY; y < height; y += step) { ctx.moveTo(0, y); ctx.lineTo(width, y) }
+    if (style === 'grid') {
+      for (let x = startX; x < width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, height) }
+    }
+    ctx.stroke()
+  }
+}
+
 export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const propsRef = useRef(props)
   const gestureRef = useRef<Gesture | null>(null)
   const offsetRef = useRef({ x: 0, y: 0 })
   const frameRef = useRef(0)
+  const imagesRef = useRef(new Map<string, HTMLImageElement>())
+  const selectedGraphRef = useRef<string | null>(null)
+  const suppressSelectionRef = useRef(false)
   useLayoutEffect(() => { propsRef.current = props }, [props])
 
   const render = useCallback(() => {
@@ -83,13 +118,28 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       canvas.height = pixelHeight
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    ctx.clearRect(0, 0, width, height)
+    drawBackground(ctx, propsRef.current.style, width, height, offsetRef.current, propsRef.current.scale)
     ctx.translate(offsetRef.current.x, offsetRef.current.y)
     ctx.scale(propsRef.current.scale, propsRef.current.scale)
     const gesture = gestureRef.current
+    const drawImage = (image: BoardImage) => {
+      const source = imagesRef.current.get(image.src)
+      if (source?.complete && source.naturalWidth) ctx.drawImage(source, image.x, image.y, image.width, image.height)
+    }
+    if (propsRef.current.background) drawImage(propsRef.current.background)
+    const graphs = gesture ? gesture.currentGraphs : propsRef.current.graphs
+    graphs.forEach(drawImage)
     const strokes = gesture ? gesture.current : propsRef.current.strokes
     strokes.forEach((stroke) => drawStroke(ctx, stroke))
     if (gesture?.stroke) drawStroke(ctx, gesture.stroke)
+    const selected = graphs.find((graph) => graph.id === selectedGraphRef.current)
+    if (selected && propsRef.current.tool === 'select' && !suppressSelectionRef.current) {
+      ctx.strokeStyle = '#496ce9'
+      ctx.lineWidth = 2 / propsRef.current.scale
+      ctx.setLineDash([6 / propsRef.current.scale, 4 / propsRef.current.scale])
+      ctx.strokeRect(selected.x, selected.y, selected.width, selected.height)
+      ctx.setLineDash([])
+    }
   }, [])
 
   const schedule = useCallback(() => {
@@ -105,11 +155,54 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     return () => { observer.disconnect(); cancelAnimationFrame(frameRef.current); frameRef.current = 0 }
   }, [schedule])
 
-  useEffect(() => { schedule() }, [props.strokes, props.scale, schedule])
+  useEffect(() => {
+    const sources = [...props.graphs, ...(props.background ? [props.background] : [])].map((image) => image.src)
+    const required = new Set(sources)
+    for (const key of imagesRef.current.keys()) {
+      if (!required.has(key)) imagesRef.current.delete(key)
+    }
+    for (const source of required) {
+      if (!imagesRef.current.has(source)) {
+        const image = new Image()
+        image.onload = schedule
+        image.onerror = () => window.alert('No se pudo mostrar una imagen guardada en la pizarra.')
+        image.src = source
+        imagesRef.current.set(source, image)
+      }
+    }
+    schedule()
+  }, [props.graphs, props.background, schedule])
+
+  useEffect(() => { schedule() }, [props.strokes, props.scale, props.style, props.tool, schedule])
 
   useImperativeHandle(ref, () => ({
     resetView: () => { offsetRef.current = { x: 0, y: 0 }; schedule() },
+    graphPosition: () => {
+      const canvas = canvasRef.current
+      const scale = propsRef.current.scale
+      const availableWidth = canvas?.clientWidth ?? 800
+      const availableHeight = canvas?.clientHeight ?? 600
+      const width = Math.min(400, (availableWidth - 24) / scale, (availableHeight - 80) / scale / 0.75)
+      return {
+        x: (Math.max(12, availableWidth - width * scale - 12) - offsetRef.current.x) / scale,
+        y: (40 - offsetRef.current.y) / scale,
+        width,
+        height: width * 0.75,
+      }
+    },
     exportPng: () => {
+      const { background, graphs } = propsRef.current
+      const images = [...graphs, ...(background ? [background] : [])]
+      if (images.some(({ src }) => {
+        const image = imagesRef.current.get(src)
+        return !image?.complete || !image.naturalWidth
+      })) {
+        window.alert('Espera a que se carguen las imágenes de la pizarra antes de exportar.')
+        return
+      }
+      suppressSelectionRef.current = true
+      render()
+      suppressSelectionRef.current = false
       const source = canvasRef.current
       if (!source) return
       const output = document.createElement('canvas')
@@ -120,6 +213,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, output.width, output.height)
       ctx.drawImage(source, 0, 0)
+      schedule()
       output.toBlob((blob) => {
         if (!blob) { window.alert('No se pudo exportar la pizarra.'); return }
         const url = URL.createObjectURL(blob)
@@ -130,7 +224,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       }, 'image/png')
     },
-  }), [schedule])
+  }), [render, schedule])
 
   const pointFor = (event: PointerEvent | ReactPointerEvent<HTMLCanvasElement>): Point => {
     const rect = event.currentTarget instanceof HTMLCanvasElement
@@ -143,17 +237,28 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
 
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (gestureRef.current || (event.pointerType === 'mouse' && event.button !== 0)) return
-    const { tool, penOnly, strokes, color, width, scale, onPointerInfo } = propsRef.current
+    const { tool, penOnly, strokes, graphs, color, width, scale, onPointerInfo } = propsRef.current
     const kind = event.pointerType === 'pen' ? 'Lápiz' : event.pointerType === 'touch' ? 'Dedo' : 'Ratón'
     onPointerInfo(`${kind}${event.pointerType === 'pen' && event.pressure > 0 && event.pressure !== 0.5 ? ' · presión detectada' : ''}`)
     if (penOnly && event.pointerType !== 'pen' && tool !== 'pan') return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = pointFor(event)
-    const gesture: Gesture = { id: event.pointerId, mode: tool, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes }
+    const gesture: Gesture = { id: event.pointerId, mode: tool, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
+    const graphAtPoint = [...graphs].reverse().find((graph) => point.x >= graph.x && point.x <= graph.x + graph.width && point.y >= graph.y && point.y <= graph.y + graph.height)
+    selectedGraphRef.current = null
     if (tool === 'pen') gesture.stroke = { id: crypto.randomUUID(), color, width, points: [point] }
-    if (tool === 'eraser') gesture.current = strokes.filter((stroke) => !hit(stroke, point, 12 / scale))
-    if (tool === 'select') gesture.selectedId = [...strokes].reverse().find((stroke) => hit(stroke, point, 12 / scale))?.id
+    if (tool === 'eraser') {
+      gesture.current = strokes.filter((stroke) => !hit(stroke, point, 12 / scale))
+      if (gesture.current.length === strokes.length && graphAtPoint) gesture.currentGraphs = graphs.filter((graph) => graph.id !== graphAtPoint.id)
+    }
+    if (tool === 'select') {
+      gesture.selectedId = [...strokes].reverse().find((stroke) => hit(stroke, point, 12 / scale))?.id
+      if (!gesture.selectedId && graphAtPoint) {
+        gesture.selectedGraphId = graphAtPoint.id
+        selectedGraphRef.current = graphAtPoint.id
+      }
+    }
     gestureRef.current = gesture
     schedule()
   }
@@ -175,6 +280,11 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
           ...stroke, points: stroke.points.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })),
         })
       }
+      if (gesture.mode === 'select' && gesture.selectedGraphId) {
+        const dx = point.x - gesture.start.x
+        const dy = point.y - gesture.start.y
+        gesture.currentGraphs = gesture.originalGraphs.map((graph) => graph.id !== gesture.selectedGraphId ? graph : { ...graph, x: graph.x + dx, y: graph.y + dy })
+      }
       if (gesture.mode === 'pan') {
         offsetRef.current = {
           x: gesture.startOffset.x + (point.x - gesture.start.x) * propsRef.current.scale + offsetRef.current.x - gesture.startOffset.x,
@@ -191,12 +301,12 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     gestureRef.current = null
     if (cancelled && gesture.mode === 'pan') offsetRef.current = gesture.startOffset
     if (!cancelled) {
-      if (gesture.stroke) propsRef.current.onCommit([...gesture.original, gesture.stroke])
-      else if (gesture.mode === 'eraser' && gesture.current.length !== gesture.original.length) propsRef.current.onCommit(gesture.current)
-      else if (gesture.mode === 'select' && gesture.selectedId && gesture.current !== gesture.original) propsRef.current.onCommit(gesture.current)
+      if (gesture.stroke) propsRef.current.onCommit([...gesture.original, gesture.stroke], gesture.currentGraphs)
+      else if (gesture.mode === 'eraser' && (gesture.current.length !== gesture.original.length || gesture.currentGraphs.length !== gesture.originalGraphs.length)) propsRef.current.onCommit(gesture.current, gesture.currentGraphs)
+      else if (gesture.mode === 'select' && (gesture.current !== gesture.original || gesture.currentGraphs !== gesture.originalGraphs)) propsRef.current.onCommit(gesture.current, gesture.currentGraphs)
     }
     schedule()
   }
 
-  return <canvas ref={canvasRef} className={`board-canvas ${props.grid ? 'with-grid' : ''} cursor-${props.tool}`} aria-label="Pizarra para escribir y dibujar" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => finish(event, false)} onPointerCancel={(event) => finish(event, true)} onLostPointerCapture={(event) => finish(event, true)} />
+  return <canvas ref={canvasRef} className={`board-canvas cursor-${props.tool}`} aria-label="Pizarra para escribir y dibujar" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => finish(event, false)} onPointerCancel={(event) => finish(event, true)} onLostPointerCapture={(event) => finish(event, true)} />
 })

@@ -12,7 +12,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'], maximumFileSizeToCacheInBytes: 5000000 },
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webmanifest,woff2}'], maximumFileSizeToCacheInBytes: 5000000 },
       manifest: {
         name: 'MathTeacher AI – Pizarra matemática',
         short_name: 'MathTeacher',

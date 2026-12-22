@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser,
-  Hand, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Trash2, Undo2,
+  Hand, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, Page, Stroke, Tool } from './canvas/types'
 import { loadPages, savePages } from './services/storage'
 import './App.css'
 
+const MathPanel = lazy(() => import('./components/MathPanel').then((module) => ({ default: module.MathPanel })))
 const makePage = (): Page => ({ id: crypto.randomUUID(), strokes: [] })
 const colors = ['#25334f', '#3b69e6', '#e75d57', '#12a886', '#e1a632']
 
@@ -28,6 +29,7 @@ function App() {
   const [grid, setGrid] = useState(true)
   const [histories, setHistories] = useState<Record<string, History>>({})
   const [help, setHelp] = useState(false)
+  const [showMath, setShowMath] = useState(false)
   const boardRef = useRef<BoardHandle>(null)
   const saveQueue = useRef(Promise.resolve())
   const page = pages.find((item) => item.id === pageId)
@@ -122,7 +124,7 @@ function App() {
         <section className="board-area" aria-label="Pizarra">
           <div className="board-header">
             <div><div className="breadcrumb">MI PIZARRA <span>/</span> PÁGINA {pageIndex + 1}</div><h1>Pizarra de clase <span>✦</span></h1><p>Un espacio para explicar, explorar y aprender.</p></div>
-            <div className="header-buttons"><button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button></div>
+            <div className="header-buttons"><button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button><button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button></div>
           </div>
           {saveState.startsWith('No se pudo') && <p className="storage-error" role="alert">{saveState}</p>}
           <div className="board-frame">
@@ -151,6 +153,7 @@ function App() {
             <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="check-label"><input type="checkbox" checked={grid} onChange={(event) => setGrid(event.target.checked)} /> Cuadrícula</label></div>
           </div>
           <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><label className="check-label"><input type="checkbox" checked={penOnly} onChange={(event) => setPenOnly(event.target.checked)} /> Solo lápiz (reduce contacto de palma)</label></div>
+          {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} /></Suspense>}
         </section>
       </main>
       {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe con lápiz, dedo o ratón. Usa el borrador para quitar trazos completos y la flecha para moverlos. La mano desplaza la pizarra.</p><p>Activa «Solo lápiz» si tu dispositivo identifica el lápiz como tal; podrás seguir usando la mano para desplazar. La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}

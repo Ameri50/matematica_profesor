@@ -1,9 +1,10 @@
 # MathTeacher AI
 
-Primera fase de una pizarra matemática para profesores, con React, TypeScript,
-Vite, Tailwind y Canvas. Esta versión **todavía no incluye IA, reconocimiento
-de escritura, cálculos simbólicos ni gráficos**. No interpreta ni modifica la
-escritura. Es necesario probar el lápiz real antes de continuar con esas fases.
+Pizarra matemática para profesores, con React, TypeScript, Vite, Tailwind y
+Canvas. Permite reconocer una fórmula con UniMERNet local, corregirla en
+MathLive y graficar funciones de una variable con Math.js y JSXGraph. El
+reconocimiento es una propuesta: revisa siempre el resultado antes de usarlo.
+Los trazos originales no se modifican.
 
 ## Requisitos y ejecución
 
@@ -14,6 +15,7 @@ npm ci
 npm run dev
 npm run build
 npm run lint
+npm test
 ```
 
 Para comprobar la versión instalable y el uso sin conexión, ejecuta
@@ -33,6 +35,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   mano permite desplazar con el dedo. Depende de que el navegador identifique
   correctamente `pointerType=pen`; si no lo hace, desactiva el modo.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
+- Reconocimiento de una fórmula manuscrita por página con un modelo que se
+  ejecuta en tu computadora, edición de la interpretación y gráfica de
+  `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
+  potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
 
 Los datos solo se guardan en el navegador y pueden perderse al limpiar los datos
 del sitio, usar modo privado o agotar el almacenamiento. La exportación PNG
@@ -50,9 +56,53 @@ sincronización ni copia de seguridad automática.
 5. Repetir en horizontal y vertical. Esta prueba aún no se ha realizado en
    hardware físico; los eventos simulados no prueban la latencia ni la presión.
 
+## Reconocimiento privado en tu computadora
+
+Se requiere Python 3.10 o 3.11. El modelo UniMERNet Tiny y su código tienen
+licencia Apache 2.0 y no requieren una API de pago. La primera instalación
+descarga dependencias y un modelo de aproximadamente 441 MB; se necesita
+espacio adicional para Python y PyTorch. El procesamiento es local; no se
+envían las imágenes a proveedores externos. La primera respuesta puede tardar
+porque el modelo debe cargarse en memoria. Para instalarlo desde la raíz:
+
+```sh
+python3.11 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
+backend/.venv/bin/python backend/download_model.py
+npm ci
+npm run build
+backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
+Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
+página, pulsa **Reconocer y graficar**, después **Reconocer escritura**;
+revisa o corrige la fórmula y pulsa **Graficar función**. También puedes
+escribir la expresión directamente en el editor sin usar reconocimiento.
+El modelo puede equivocarse y no indica confianza; no se debe aceptar su
+interpretación sin revisarla. No está diseñado para convertir párrafos.
+
+El servidor y el modelo deben estar disponibles para reconocer escritura; la
+pizarra, el editor y la gráfica funcionan localmente sin conexión una vez
+cargada e instalada la aplicación. Ejecuta las pruebas de la API con
+`backend/.venv/bin/python -m unittest backend.test_app`.
+Para desarrollo, `npm run dev` redirige `/api` al servidor local en el puerto
+8000. `npm run preview` no inicia el servidor de reconocimiento.
+
+Para usarlo desde una tablet, la computadora debe seguir encendida y ejecutar
+el servidor en una red privada de confianza. La aplicación necesita HTTPS
+con un certificado válido y confiable para el nombre o IP utilizado en la
+tablet (por ejemplo, configurado mediante [mkcert](https://github.com/FiloSottile/mkcert)
+y su CA instalada en los dispositivos). Una vez configurados el certificado y
+la clave en la computadora, se puede iniciar Uvicorn con `--host 0.0.0.0`,
+`--ssl-certfile RUTA_CERTIFICADO` y `--ssl-keyfile RUTA_CLAVE`, y abrir
+`https://NOMBRE-O-IP:8000` desde Chrome en la tablet. No expongas este servidor
+a Internet: no incluye autenticación y otros equipos con acceso a él podrían
+usar el modelo. La conexión y el lápiz físico de la tablet todavía requieren
+pruebas reales.
+
 ## Próximas fases
 
-Reconocimiento matemático real con confirmación de dudas y trazos recuperables,
-entrada MathLive, cálculos verificables con SymPy, gráficos, asistente mediante
-backend con claves privadas, herramientas docentes y PDF. Estos componentes
-requieren decisiones de proveedor y pruebas específicas antes de publicarse.
+Cálculos simbólicos verificables con SymPy, reconocimiento de varias fórmulas
+por página, funciones matemáticas adicionales, asistente, herramientas
+docentes y PDF requieren desarrollo y pruebas específicas.

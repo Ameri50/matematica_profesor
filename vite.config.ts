@@ -4,11 +4,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8000' },
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'], maximumFileSizeToCacheInBytes: 5000000 },
       manifest: {
         name: 'MathTeacher AI – Pizarra matemática',
         short_name: 'MathTeacher',

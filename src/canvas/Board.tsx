@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { BoardHandle, BoardImage, BoardStyle, Point, Stroke, Tool } from './types'
+import { placeBesideStrokes } from './placement'
 
 type Props = {
   strokes: Stroke[]
@@ -177,18 +178,13 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
 
   useImperativeHandle(ref, () => ({
     resetView: () => { offsetRef.current = { x: 0, y: 0 }; schedule() },
-    graphPosition: () => {
+    insertPosition: (size) => {
       const canvas = canvasRef.current
       const scale = propsRef.current.scale
-      const availableWidth = canvas?.clientWidth ?? 800
-      const availableHeight = canvas?.clientHeight ?? 600
-      const width = Math.min(400, (availableWidth - 24) / scale, (availableHeight - 80) / scale / 0.75)
-      return {
-        x: (Math.max(12, availableWidth - width * scale - 12) - offsetRef.current.x) / scale,
-        y: (40 - offsetRef.current.y) / scale,
-        width,
-        height: width * 0.75,
-      }
+      return placeBesideStrokes(propsRef.current.strokes, propsRef.current.graphs, {
+        x: -offsetRef.current.x / scale, y: -offsetRef.current.y / scale,
+        width: (canvas?.clientWidth ?? 800) / scale, height: (canvas?.clientHeight ?? 600) / scale,
+      }, size)
     },
     exportPng: () => {
       const { background, graphs } = propsRef.current

@@ -40,6 +40,7 @@ function App() {
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importNotice, setImportNotice] = useState('')
+  const [insertNotice, setInsertNotice] = useState('')
   const boardRef = useRef<BoardHandle>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -80,6 +81,7 @@ function App() {
     const background = page?.background
     const container = canvasContainerRef.current
     setScale(background && container ? Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height)) : 1)
+    setInsertNotice('')
   }, [pageId, page?.background])
 
   const commit = useCallback((strokes: Stroke[], graphs: BoardImage[]) => {
@@ -121,13 +123,12 @@ function App() {
     })
   }
 
-  const insertGraph = (src: string) => {
+  const insertMath = (image: { src: string; width: number; height: number }) => {
     if (!page || !boardRef.current) return
-    const position = boardRef.current.graphPosition()
-    const graph = { id: crypto.randomUUID(), src, ...position }
+    const position = boardRef.current.insertPosition(image)
+    const graph = { id: crypto.randomUUID(), src: image.src, x: position.x, y: position.y, width: position.width, height: position.height }
     commit(page.strokes, [...(page.graphs ?? []), graph])
-    setShowMath(false)
-    setTool('select')
+    setInsertNotice(position.visible ? '' : 'El resultado se agregó junto a la escritura, fuera de la vista. Usa la mano o aleja la pizarra para verlo.')
   }
 
   const importFile = async (file: File) => {
@@ -192,8 +193,8 @@ function App() {
             <div className="toolbar">
               <div className="tool-group">
                 <button className={`tool ${tool === 'pen' ? 'selected' : ''}`} title="Escribir" aria-label="Escribir" aria-pressed={tool === 'pen'} onClick={() => setTool('pen')}><PenLine size={19} /></button>
-                <button className={`tool ${tool === 'eraser' ? 'selected' : ''}`} title="Borrar trazos" aria-label="Borrar trazos" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')}><Eraser size={19} /></button>
-                <button className={`tool ${tool === 'select' ? 'selected' : ''}`} title="Seleccionar y mover trazo" aria-label="Seleccionar y mover trazo" aria-pressed={tool === 'select'} onClick={() => setTool('select')}><MousePointer2 size={19} /></button>
+                <button className={`tool ${tool === 'eraser' ? 'selected' : ''}`} title="Borrar trazos o resultados" aria-label="Borrar trazos o resultados" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')}><Eraser size={19} /></button>
+                <button className={`tool ${tool === 'select' ? 'selected' : ''}`} title="Seleccionar y mover trazos o resultados" aria-label="Seleccionar y mover trazos o resultados" aria-pressed={tool === 'select'} onClick={() => setTool('select')}><MousePointer2 size={19} /></button>
                 <button className={`tool ${tool === 'pan' ? 'selected' : ''}`} title="Mover pizarra" aria-label="Mover pizarra" aria-pressed={tool === 'pan'} onClick={() => setTool('pan')}><Hand size={19} /></button>
               </div>
               <span className="divider" />
@@ -203,6 +204,8 @@ function App() {
               <div className="toolbar-spacer" />
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
+            {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsert={insertMath} /></Suspense>}
+            {insertNotice && <p className="insert-notice" role="status">{insertNotice}</p>}
             <div className="canvas-container" ref={canvasContainerRef}>
               {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onPointerInfo={setLastPointer} />}
               {!loaded && <div className="loading-board">{saveState}</div>}
@@ -210,7 +213,6 @@ function App() {
               <div className="canvas-controls">
                 <button aria-label="Alejar" onClick={() => setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10))}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10))}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
               </div>
-              {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsertGraph={insertGraph} /></Suspense>}
             </div>
             <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>

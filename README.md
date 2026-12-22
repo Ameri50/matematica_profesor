@@ -1,8 +1,8 @@
 # MathTeacher AI
 
 Pizarra matemática para profesores, con React, TypeScript, Vite, Tailwind y
-Canvas. Permite reconocer una fórmula con UniMERNet local, corregirla en
-MathLive y graficar funciones de una variable con Math.js y JSXGraph. El
+Canvas. Permite reconocer una fórmula con UniMERNet local, mostrarla con
+MathJax y graficar funciones de una variable con Math.js. El
 reconocimiento es una propuesta: revisa siempre el resultado antes de usarlo.
 Los trazos originales no se modifican.
 
@@ -36,10 +36,11 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   correctamente `pointerType=pen`; si no lo hace, desactiva el modo.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora, edición de la interpretación y gráfica de
+  ejecuta en tu computadora, revisión o corrección opcional y gráfica de
   `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
   potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
-- Inserción de gráficas como imágenes en la página, con selección para moverlas,
+- Inserción de fórmulas como imágenes vectoriales y gráficas como imágenes en
+  la página, con selección para moverlas,
   borrador, deshacer/rehacer y guardado local. La imagen insertada muestra la
   vista inicial; para modificar la función hay que generar otra gráfica.
 - Importación local de PDF y Word `.docx` para escribir encima; cada página
@@ -85,10 +86,13 @@ backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
 Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
 página, pulsa **Reconocer y graficar**, después **Reconocer escritura**;
-revisa o corrige la fórmula y pulsa **Graficar función** y **Insertar gráfica
-en la pizarra**. La selección permite mover la gráfica y el borrador eliminarla.
-También puedes
-escribir la expresión directamente en el editor sin usar reconocimiento.
+revisa la fórmula y pulsa **Agregar texto junto a mi escritura**. Si quieres,
+pulsa **Agregar gráfica**. Ambos se agregan en la misma página sin alterar los
+trazos; la selección permite moverlos y el borrador eliminarlos. Si no caben
+en la vista, usa la mano o aleja la pizarra. También puedes pulsar **Corregir
+texto** o **Escribir con teclado (opcional)** para introducir una expresión
+sin usar el teclado matemático. La fórmula insertada es una imagen vectorial:
+para modificarla, elimina la imagen y vuelve a agregarla.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su
 interpretación sin revisarla. No está diseñado para convertir párrafos.
 
@@ -96,6 +100,9 @@ El servidor y el modelo deben estar disponibles para reconocer escritura; la
 pizarra, el editor y la gráfica funcionan localmente sin conexión una vez
 cargada e instalada la aplicación. Ejecuta las pruebas de la API con
 `backend/.venv/bin/python -m unittest backend.test_app`.
+El sitio estático de Vercel no incluye este servidor Python; ábrela desde el
+servidor local para reconocer escritura. La aplicación comprueba que el servicio
+exista antes de enviarle los trazos y avisa si no está disponible.
 Para desarrollo, `npm run dev` redirige `/api` al servidor local en el puerto
 8000. `npm run preview` no inicia el servidor de reconocimiento.
 

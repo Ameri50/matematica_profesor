@@ -17,6 +17,11 @@ class RecognitionApiTest(unittest.TestCase):
         self.image = stream.getvalue()
         self.headers = {"Content-Type": "image/png", "X-Mathteacher-Request": "1"}
 
+    def test_status_identifies_local_service(self):
+        response = self.client.get("/api/status")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"service": "mathteacher-local", "recognition": "local"})
+
     @patch("backend.app.infer", return_value="y=x+1")
     def test_returns_recognized_formula(self, infer):
         response = self.client.post("/api/recognize", content=self.image, headers=self.headers)

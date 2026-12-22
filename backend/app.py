@@ -21,6 +21,11 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 inference_lock = Lock()
 
 
+@app.get("/api/status")
+async def status():
+    return {"service": "mathteacher-local", "recognition": "local"}
+
+
 @lru_cache(maxsize=1)
 def recognizer():
     if not (MODEL / "unimernet_tiny.pth").is_file():

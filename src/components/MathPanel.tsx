@@ -1,88 +1,60 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderCircle, ScanLine, X } from 'lucide-react'
-import JXG from 'jsxgraph'
-import '../../node_modules/jsxgraph/distrib/jsxgraph.css'
-import { MathfieldElement } from 'mathlive'
 import { createRecognitionImage } from '../canvas/recognitionImage'
 import type { Stroke } from '../canvas/types'
+import { createFormulaImage } from '../math/formulaImage'
 import { compileGraph } from '../math/graph'
 import { createGraphImage } from '../math/graphImage'
+import { requireLocalRecognition } from '../services/recognition'
 
-MathfieldElement.fontsDirectory = '/mathlive-fonts'
-MathfieldElement.keypressSound = null
-MathfieldElement.plonkSound = null
+type Props = {
+  strokes: Stroke[]
+  onClose: () => void
+  onInsert: (image: { src: string; width: number; height: number }) => void
+}
 
-type Props = { strokes: Stroke[]; onClose: () => void; onInsertGraph: (src: string) => void }
-
-export function MathPanel({ strokes, onClose, onInsertGraph }: Props) {
-  const fieldContainer = useRef<HTMLDivElement>(null)
-  const field = useRef<MathfieldElement | null>(null)
-  const graphContainer = useRef<HTMLDivElement>(null)
+export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const currentStrokes = useRef(strokes)
-  const active = useRef(true)
+  const active = useRef(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [graph, setGraph] = useState<((x: number) => number) | null>(null)
   const [latex, setLatex] = useState('')
-
-  useEffect(() => { currentStrokes.current = strokes }, [strokes])
+  const [editing, setEditing] = useState(false)
+  const [inserted, setInserted] = useState(false)
+  const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
+  const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
+  const current = recognizedStrokes === strokes
+  const preview = rendered?.latex === latex ? rendered : null
 
   useEffect(() => {
     active.current = true
-    const container = fieldContainer.current
-    if (!container) return
-    const element = new MathfieldElement()
-    element.mathVirtualKeyboardPolicy = 'auto'
-    element.setAttribute('aria-label', 'Expresión matemática editable')
-    element.setAttribute('placeholder', 'Escribe una función, por ejemplo y=x^2')
-    const changed = () => {
-      setLatex(element.value)
-      setGraph(null)
-      setError('')
-    }
-    element.addEventListener('input', changed)
-    container.appendChild(element)
-    field.current = element
-    return () => {
-      active.current = false
-      element.removeEventListener('input', changed)
-      element.remove()
-      field.current = null
-    }
+    return () => { active.current = false }
   }, [])
 
+  useLayoutEffect(() => { currentStrokes.current = strokes }, [strokes])
+
   useEffect(() => {
-    if (!graph || !graphContainer.current) return
-    const container = document.createElement('div')
-    container.className = 'jxgbox math-graph'
-    graphContainer.current.appendChild(container)
-    const board = JXG.JSXGraph.initBoard(container, {
-      boundingbox: [-6, 6, 6, -6],
-      title: 'Gráfico de la función',
-      axis: true,
-      grid: true,
-      keepaspectratio: true,
-      showCopyright: false,
-      showNavigation: true,
-      resize: { enabled: false, throttle: 0 },
-      pan: { enabled: true },
-      zoom: { wheel: true },
+    if (!latex) return
+    let active = true
+    createFormulaImage(latex).then((image) => {
+      if (active) setRendered({ latex, image })
+    }).catch((reason: unknown) => {
+      if (active) setRendered({ latex, error: reason instanceof Error ? reason.message : 'No se pudo mostrar la fórmula.' })
     })
-    board.create('functiongraph', [graph], { strokeColor: '#496ce9', strokeWidth: 3 })
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      if (width > 0 && height > 0) board.resizeContainer(width, height, true)
-    })
-    observer.observe(container)
-    return () => { observer.disconnect(); JXG.JSXGraph.freeBoard(board); container.remove() }
-  }, [graph])
+    return () => { active = false }
+  }, [latex])
 
   const recognize = async () => {
     setError('')
     setLoading(true)
     const snapshot = strokes
     try {
+      await requireLocalRecognition()
+      if (!active.current) return
+      if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
       const image = await createRecognitionImage(snapshot)
+      if (!active.current) return
+      if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
       const response = await fetch('/api/recognize', {
         method: 'POST',
         headers: { 'Content-Type': 'image/png', 'X-Mathteacher-Request': '1' },
@@ -91,73 +63,81 @@ export function MathPanel({ strokes, onClose, onInsertGraph }: Props) {
       const data: unknown = await response.json().catch(() => null)
       if (!response.ok) {
         const detail = data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string'
-          ? data.detail : 'El servidor local no pudo reconocer la fórmula. Inícialo siguiendo el README.'
+          ? data.detail : 'El servidor de reconocimiento no está disponible. Abre la aplicación desde el servidor local configurado en el README.'
         throw new Error(detail)
       }
-      if (!data || typeof data !== 'object' || !('latex' in data) || typeof data.latex !== 'string' || !data.latex.trim()) {
+      if (!data || typeof data !== 'object' || !('latex' in data) || typeof data.latex !== 'string' || !data.latex.trim() || data.latex.length > 300) {
         throw new Error('El reconocimiento no devolvió una fórmula válida.')
       }
       if (!active.current) return
       if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
-      if (field.current) field.current.value = data.latex
+      setRecognizedStrokes(snapshot)
       setLatex(data.latex)
-      setGraph(null)
+      setInserted(false)
+      setEditing(false)
     } catch (reason) {
       if (active.current) setError(reason instanceof TypeError
-        ? 'No se pudo conectar al servidor local. Inícialo siguiendo el README.'
+        ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
         : reason instanceof Error ? reason.message : 'Error inesperado durante el reconocimiento.')
     } finally {
       if (active.current) setLoading(false)
     }
   }
 
-  const showGraph = () => {
-    try {
-      const fn = compileGraph(latex)
-      setGraph(() => fn)
-      setError('')
-    } catch (reason) {
-      setGraph(null)
-      setError(reason instanceof Error ? reason.message : 'No se pudo interpretar la función.')
-    }
+  const insertFormula = () => {
+    if (!current || !preview?.image) return
+    onInsert(preview.image)
+    setInserted(true)
+    setError('')
   }
 
   const insertGraph = () => {
-    if (!graph) return
     try {
-      onInsertGraph(createGraphImage(graph))
+      if (!current) throw new Error('La pizarra cambió. Reconoce de nuevo la fórmula.')
+      const fn = compileGraph(latex)
+      onInsert({ src: createGraphImage(fn), width: 300, height: 225 })
+      setError('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo insertar el gráfico.')
+      setError(reason instanceof Error ? reason.message : 'No se pudo crear el gráfico.')
     }
   }
 
+  const toggleCorrection = () => {
+    if (editing && current) {
+      setEditing(false)
+      return
+    }
+    if (!current) setLatex('')
+    setRecognizedStrokes(strokes)
+    setInserted(false)
+    setError('')
+    setEditing(true)
+  }
+
   return (
-    <section className="math-panel" aria-label="Reconocer y graficar">
+    <section className="math-panel" aria-label="Reconocer escritura">
       <div className="math-panel-heading">
-        <div><h2>De la pizarra al gráfico</h2><p>Reconoce una fórmula, revísala y crea su gráfica.</p></div>
-        <button className="icon-btn" aria-label="Cerrar panel matemático" onClick={onClose}><X size={20} /></button>
+        <div><h2>Tu escritura en la misma pizarra</h2><p>Escribe una fórmula con el lápiz y reconoce sus trazos. Revisa el resultado antes de agregarlo.</p></div>
+        <button className="icon-btn" aria-label="Cerrar herramientas de reconocimiento" onClick={onClose}><X size={20} /></button>
       </div>
-      <div className="math-panel-grid">
-        <div className="math-editor">
-          <button className="outline-button recognize-button" onClick={recognize} disabled={loading || !strokes.length}>
-            {loading ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
-            {loading ? 'Reconociendo…' : 'Reconocer escritura'}
-          </button>
-          <p>Escribe solo una fórmula por página. Se procesará en tu computadora, sin enviarla a servicios externos.</p>
-          <label className="formula-label" id="formula-label">Expresión reconocida o escrita</label>
-          <div className="math-field-container" ref={fieldContainer} />
-          <p>Comprueba y corrige la expresión antes de graficar. La escritura original permanece intacta.</p>
-          <button className="primary-button" onClick={showGraph} disabled={!latex.trim()}>Graficar función</button>
-          {graph && <button className="outline-button insert-graph" onClick={insertGraph}>Insertar gráfica en la pizarra</button>}
-          {graph && <p>Se insertará la vista inicial de la función. Luego puedes moverla con la herramienta de selección.</p>}
-          <p className="math-hint">Admite y = f(x) o una expresión en x. Ejemplos: y = x² - 3, sin(x), 1/x.</p>
-          {error && <p className="storage-error" role="alert">{error}</p>}
-        </div>
-        <div className="graph-panel">
-          <div ref={graphContainer} hidden={!graph} className="graph-host" />
-          {!graph && <div className="graph-empty"><span>ƒ(x)</span><strong>Tu gráfico aparecerá aquí</strong><small>Revisa la expresión y pulsa «Graficar función».</small></div>}
-        </div>
+      <div className="math-actions">
+        <button className="outline-button recognize-button" onClick={recognize} disabled={loading || !strokes.length}>
+          {loading ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
+          {loading ? 'Reconociendo…' : 'Reconocer escritura'}
+        </button>
+        {latex && current && <>
+          <div className="formula-preview" aria-label="Fórmula reconocida">{preview?.image ? <img src={preview.image.src} width={preview.image.width} height={preview.image.height} alt={latex} /> : <span>{preview?.error ? 'Fórmula no válida' : 'Preparando fórmula…'}</span>}</div>
+          <button className="primary-button" onClick={insertFormula} disabled={!preview?.image}>{inserted ? 'Agregar texto otra vez' : 'Agregar texto junto a mi escritura'}</button>
+          <button className="outline-button" onClick={insertGraph} disabled={!preview?.image}>Agregar gráfica</button>
+        </>}
+        <button className="outline-button" onClick={toggleCorrection}>{editing && current ? 'Cerrar corrección' : latex && current ? 'Corregir texto' : 'Escribir con teclado (opcional)'}</button>
       </div>
+      {editing && current && <label className="formula-correction">Corrige la fórmula (texto o LaTeX)
+        <input value={latex} maxLength={300} onChange={(event) => { setLatex(event.target.value); setInserted(false); setError('') }} />
+      </label>}
+      <p className="math-hint">Se reconoce una fórmula por página; los trazos originales no se modifican. Si no es correcta, corrígela o vuelve a escribirla. El reconocimiento requiere el servidor local.</p>
+      {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
+      {error && <p className="storage-error" role="alert">{error}</p>}
     </section>
   )
 }

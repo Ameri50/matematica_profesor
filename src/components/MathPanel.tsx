@@ -5,7 +5,7 @@ import type { Stroke } from '../canvas/types'
 import { createFormulaImage } from '../math/formulaImage'
 import { compileGraph } from '../math/graph'
 import { createGraphImage } from '../math/graphImage'
-import { requireLocalRecognition } from '../services/recognition'
+import { getRecognitionUrl, recognitionRequestUrl, requireLocalRecognition, setRecognitionUrl } from '../services/recognition'
 
 type Props = {
   strokes: Stroke[]
@@ -21,6 +21,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [latex, setLatex] = useState('')
   const [inserted, setInserted] = useState(false)
   const [graphAdded, setGraphAdded] = useState(false)
+  const [recognitionUrl, setRecognitionUrlState] = useState(() => getRecognitionUrl())
   const autoInserted = useRef(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
@@ -75,7 +76,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       const image = await createRecognitionImage(snapshot)
       if (!active.current) return
       if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
-      const response = await fetch('/api/recognize', {
+      const response = await fetch(recognitionRequestUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'image/png', 'X-Mathteacher-Request': '1' },
         body: image,
@@ -112,6 +113,19 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         <button className="icon-btn" aria-label="Cerrar herramientas de reconocimiento" onClick={onClose}><X size={20} /></button>
       </div>
       <div className="math-actions">
+        {(!getRecognitionUrl() || window.location.protocol === 'https:') && <label className="formula-correction">
+          Servidor de reconocimiento
+          <input
+            value={recognitionUrl}
+            placeholder="https://IP-DE-LA-COMPUTADORA:8000"
+            maxLength={300}
+            onChange={(event) => {
+              const value = event.target.value
+              setRecognitionUrlState(value)
+              setRecognitionUrl(value)
+            }}
+          />
+        </label>}
         <button className="outline-button recognize-button" onClick={recognize} disabled={loading || !strokes.length}>
           {loading ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
           {loading ? 'Reconociendo…' : 'Reconocer escritura'}

@@ -116,6 +116,13 @@ a Internet: no incluye autenticación y otros equipos con acceso a él podrían
 usar el modelo. La conexión y el lápiz físico de la tablet todavía requieren
 pruebas reales.
 
+Cuando uses la versión alojada en Vercel desde la tablet, abre **Reconocer y
+graficar** y escribe en **Servidor de reconocimiento** la dirección HTTPS del
+servidor de tu computadora, por ejemplo `https://192.168.1.19:8000`. La
+dirección se guarda en la tablet. El certificado HTTPS debe ser válido y
+confiado por la tablet; una dirección HTTP no puede usarse desde una página
+HTTPS como Vercel por las reglas de seguridad del navegador.
+
 ## Importar documentos y ampliar la pizarra
 
 Pulsa **Importar PDF o Word** y elige un PDF o archivo `.docx` de hasta 15 MB

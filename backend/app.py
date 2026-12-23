@@ -8,6 +8,7 @@ from threading import Lock
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 
 os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
@@ -18,6 +19,12 @@ MODEL = ROOT / "backend" / "models" / "unimernet_tiny"
 DIST = ROOT / "dist"
 logger = logging.getLogger("mathteacher")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Mathteacher-Request"],
+)
 inference_lock = Lock()
 
 

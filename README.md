@@ -31,7 +31,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   reporte; borrador de trazos completos, selección y desplazamiento de trazos.
 - Deshacer/rehacer, desplazar y ampliar la vista, cuadrícula y varias páginas.
   En la lista de páginas, el botón del lápiz renombra la página actual y el de
-  la papelera borra todas las páginas (pide confirmación).
+  la papelera borra todas las páginas (pide confirmación). El botón del
+  encabezado «ESPACIO DE TRABAJO» oculta la barra lateral para ampliar la
+  pizarra; el botón «Mostrar páginas» que aparece arriba a la izquierda de la
+  pizarra la vuelve a mostrar.
 - Guardado automático local en IndexedDB, exportación PNG de la vista visible y
   exportación a PDF con todas las páginas (cada página con todo su contenido).
 - Entrada de dibujo limitada al lápiz; el dedo (con cualquier herramienta) y la

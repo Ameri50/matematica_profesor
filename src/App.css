@@ -17,6 +17,9 @@
 .workspace { display: flex; flex: 1; min-height: 0; }
 .sidebar { width: 250px; flex-shrink: 0; background: #fff; border-right: 1px solid #e8ebf3; padding: 28px 16px; display: flex; flex-direction: column; }
 .sidebar-heading { font-size: 10px; font-weight: 800; color: #a4afc1; letter-spacing: .11em; padding: 0 9px; }
+.sidebar-top { display: flex; align-items: center; justify-content: space-between; }
+.board-header-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.board-header-left .sidebar-toggle { flex-shrink: 0; }
 .workspace-card { background: #eef2ff; border: 1px solid #dfe7ff; border-radius: 10px; margin-top: 15px; padding: 12px; display: flex; align-items: center; gap: 10px; }
 .workspace-icon { background: #5273e6; border-radius: 8px; width: 34px; height: 34px; display: grid; place-items: center; color: #fff; font-size: 20px; }
 .workspace-card strong, .page-item strong { font-size: 12px; }

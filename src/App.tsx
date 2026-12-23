@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
-  Hand, Maximize2, Minimize2, Minus, MousePointer2, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
+  Hand, Maximize2, Minimize2, Minus, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
@@ -47,6 +47,7 @@ function App() {
   const [pdfError, setPdfError] = useState('')
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const renameCancelled = useRef(false)
   const boardRef = useRef<BoardHandle>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
@@ -264,8 +265,11 @@ function App() {
       </header>
 
       <main className="workspace">
-        <aside className="sidebar">
-          <div className="sidebar-heading">ESPACIO DE TRABAJO</div>
+        {sidebarOpen && <aside className="sidebar">
+          <div className="sidebar-heading sidebar-top">
+            <span>ESPACIO DE TRABAJO</span>
+            <button className="icon-btn small" aria-label="Ocultar espacio de trabajo" title="Ocultar espacio de trabajo" onClick={() => setSidebarOpen(false)}><PanelLeftClose size={16} /></button>
+          </div>
           <div className="workspace-card"><span className="workspace-icon">✳</span><div><strong>Pizarra principal</strong><small>Guardada en tu dispositivo</small></div></div>
           <div className="sidebar-heading pages-heading">
             <span>PÁGINAS</span>
@@ -299,11 +303,14 @@ function App() {
               : <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span className="page-item-text"><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
           </div>
           <div className="sidebar-bottom"><span className="status-dot" /> Funciona sin conexión <small>Los cambios se guardan en este dispositivo.</small></div>
-        </aside>
+        </aside>}
 
         <section className={`board-area ${expanded ? 'board-expanded' : ''}`} aria-label="Pizarra">
           <div className="board-header">
-            <div><div className="breadcrumb">MI PIZARRA <span>/</span> PÁGINA {pageIndex + 1}</div><h1>Pizarra de clase <span>✦</span></h1><p>Un espacio para explicar, explorar y aprender.</p></div>
+            <div className="board-header-left">
+              {!sidebarOpen && <button className="outline-button sidebar-toggle" aria-label="Mostrar espacio de trabajo" title="Mostrar espacio de trabajo" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} /><span>Mostrar páginas</span></button>}
+              <div><div className="breadcrumb">MI PIZARRA <span>/</span> PÁGINA {pageIndex + 1}</div><h1>Pizarra de clase <span>✦</span></h1><p>Un espacio para explicar, explorar y aprender.</p></div>
+            </div>
             <div className="header-buttons">
               <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
               <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />

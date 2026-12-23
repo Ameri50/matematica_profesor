@@ -123,10 +123,14 @@ certificado, instala una sola vez la CA local: ejecuta en otra terminal
 `http://IP:8089/mkcert-rootCA.crt` que muestra; luego en Android entra en
 Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado →
 Certificado de CA y elige el archivo descargado. Después abre
-`https://IP:8000` en Chrome: el campo **Servidor de reconocimiento** puede
-quedar vacío porque la aplicación se sirve desde el mismo servidor. No
-expongas este servidor a Internet: no incluye autenticación y otros equipos
-con acceso a él podrían usar el modelo. La conexión y el lápiz físico de la
+`https://IP:8000` en Chrome: el campo **Servidor de reconocimiento** no
+aparece porque la aplicación se sirve desde el mismo servidor. En la tablet
+abre siempre esa dirección `https://IP:8000` directamente en Chrome (y
+opcionalmente «Añadir a pantalla de inicio»): así el reconocimiento se
+conecta solo. La versión de Vercel no debe usarse para reconocer desde la
+tablet, porque Chrome puede bloquear que una página pública llame a una
+dirección de la red local. No expongas este servidor a Internet: no incluye
+autenticación y otros equipos con acceso a él podrían usar el modelo. La conexión y el lápiz físico de la
 tablet todavía requieren pruebas reales.
 
 Cuando uses la versión alojada en Vercel desde la tablet, abre **Reconocer y
@@ -134,7 +138,10 @@ graficar** y escribe en **Servidor de reconocimiento** la dirección HTTPS del
 servidor de tu computadora, por ejemplo `https://192.168.1.19:8000`. La
 dirección se guarda en la tablet. El certificado HTTPS debe ser válido y
 confiado por la tablet; una dirección HTTP no puede usarse desde una página
-HTTPS como Vercel por las reglas de seguridad del navegador.
+HTTPS como Vercel por las reglas de seguridad del navegador. Si el navegador
+bloquea la conexión (Chrome puede impedir que una página pública hable con la
+red local), abre directamente `https://IP:8000` en Chrome: ahí el campo del
+servidor además desaparece y la conexión es automática.
 
 ## Reconocimiento desde la tablet sin la computadora (Hugging Face Spaces)
 

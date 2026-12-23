@@ -5,7 +5,7 @@ import type { Stroke } from '../canvas/types'
 import { createFormulaImage } from '../math/formulaImage'
 import { compileGraph } from '../math/graph'
 import { createGraphImage } from '../math/graphImage'
-import { getRecognitionUrl, recognitionRequestUrl, requireLocalRecognition, setRecognitionUrl } from '../services/recognition'
+import { getRecognitionUrl, hasSameOriginRecognition, recognitionRequestUrl, requireLocalRecognition, setRecognitionUrl } from '../services/recognition'
 
 type Props = {
   strokes: Stroke[]
@@ -22,6 +22,8 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [inserted, setInserted] = useState(false)
   const [insertNotice, setInsertNotice] = useState('')
   const [recognitionUrl, setRecognitionUrlState] = useState(() => getRecognitionUrl())
+  const [sameOriginServer, setSameOriginServer] = useState(false)
+  const [connectFailed, setConnectFailed] = useState(false)
   const autoInserted = useRef(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
@@ -31,6 +33,19 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   useEffect(() => {
     active.current = true
     return () => { active.current = false }
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    hasSameOriginRecognition().then((ok) => {
+      if (!mounted || !ok) return
+      setSameOriginServer(true)
+      if (getRecognitionUrl()) {
+        setRecognitionUrl('')
+        setRecognitionUrlState('')
+      }
+    })
+    return () => { mounted = false }
   }, [])
 
   useLayoutEffect(() => { currentStrokes.current = strokes }, [strokes])
@@ -69,6 +84,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
 
   const recognize = async () => {
     setError('')
+    setConnectFailed(false)
     setLoading(true)
     const snapshot = strokes
     try {
@@ -100,9 +116,12 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       setInsertNotice('')
       autoInserted.current = false
     } catch (reason) {
-      if (active.current) setError(reason instanceof TypeError
-        ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
-        : reason instanceof Error ? reason.message : 'Error inesperado durante el reconocimiento.')
+      if (active.current) {
+        if (reason instanceof TypeError) setConnectFailed(true)
+        setError(reason instanceof TypeError
+          ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
+          : reason instanceof Error ? reason.message : 'Error inesperado durante el reconocimiento.')
+      }
     } finally {
       if (active.current) setLoading(false)
     }
@@ -115,19 +134,21 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         <button className="icon-btn" aria-label="Cerrar herramientas de reconocimiento" onClick={onClose}><X size={20} /></button>
       </div>
       <div className="math-actions">
-        {(!getRecognitionUrl() || window.location.protocol === 'https:') && <label className="formula-correction">
-          Servidor de reconocimiento
-          <input
-            value={recognitionUrl}
-            placeholder="https://IP-DE-LA-COMPUTADORA:8000"
-            maxLength={300}
-            onChange={(event) => {
-              const value = event.target.value
-              setRecognitionUrlState(value)
-              setRecognitionUrl(value)
-            }}
-          />
-        </label>}
+        {sameOriginServer
+          ? <p className="math-hint" role="status">Conectado al servidor de reconocimiento de este equipo.</p>
+          : (!getRecognitionUrl() || window.location.protocol === 'https:') && <label className="formula-correction">
+            Servidor de reconocimiento
+            <input
+              value={recognitionUrl}
+              placeholder="https://IP-DE-LA-COMPUTADORA:8000"
+              maxLength={300}
+              onChange={(event) => {
+                const value = event.target.value
+                setRecognitionUrlState(value)
+                setRecognitionUrl(value)
+              }}
+            />
+          </label>}
         <button className="outline-button recognize-button" onClick={recognize} disabled={loading || !strokes.length}>
           {loading ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
           {loading ? 'Reconociendo…' : 'Reconocer escritura'}
@@ -140,6 +161,13 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       <p className="math-hint">Se reconoce una fórmula por página; los trazos originales no se modifican. Si no es correcta, corrígela o vuelve a escribirla. El reconocimiento requiere el servidor local.</p>
       {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
       {error && <p className="storage-error" role="alert">{error}</p>}
+      {connectFailed && getRecognitionUrl() && (
+        <p className="math-hint" role="status">
+          Si estás en la tablet, abre la pizarra directamente en{' '}
+          <a href={getRecognitionUrl()}>{getRecognitionUrl()}</a>{' '}
+          desde Chrome; ahí se conecta sola.
+        </p>
+      )}
     </section>
   )
 }

@@ -50,7 +50,7 @@ function App() {
   const [pdfError, setPdfError] = useState('')
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 1024)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const renameCancelled = useRef(false)
   const boardRef = useRef<BoardHandle>(null)
@@ -152,10 +152,16 @@ function App() {
     setPages((items) => items.map((item) => item.id === page.id ? { ...item, ...next } : item))
     setHistories((items) => ({ ...items, [page.id]: { past: [...history.past, contentOf(page)], future } }))
   }
+  const isNarrow = () => window.matchMedia('(max-width: 1024px)').matches
+  const choosePage = (id: string) => {
+    setPageId(id)
+    if (isNarrow()) setSidebarOpen(false)
+  }
   const addPage = () => {
     const next = makePage()
     setPages((items) => [...items, next])
     setPageId(next.id)
+    if (isNarrow()) setSidebarOpen(false)
   }
   const removePage = () => {
     if (!page || !window.confirm('¿Eliminar esta página? No podrás recuperarla.')) return
@@ -275,10 +281,11 @@ function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-icon">M<span>∑</span></div><div><strong>MathTeacher <em>AI</em></strong><small>Tu espacio para enseñar</small></div></div>
         <div className="document-title"><span>MI PIZARRA</span><strong>Clase de matemáticas</strong></div>
-        <div className="top-actions"><span className="save-status"><i />{saveState}</span><span className="topbar-divider" aria-hidden="true" /><button className="icon-btn" aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button><button className="icon-btn" onClick={() => setHelp(true)} aria-label="Ayuda" title="Ayuda"><CircleHelp size={20} /></button></div>
+        <div className="top-actions"><span className="save-status"><i /><span className="save-status-text">{saveState}</span></span><span className="topbar-divider" aria-hidden="true" /><button className="icon-btn" aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button><button className="icon-btn" onClick={() => setHelp(true)} aria-label="Ayuda" title="Ayuda"><CircleHelp size={20} /></button></div>
       </header>
 
       <main className="workspace">
+        {sidebarOpen && <button className="sidebar-backdrop" aria-label="Cerrar espacio de trabajo" onClick={() => setSidebarOpen(false)} />}
         {sidebarOpen && <aside className="sidebar">
           <div className="sidebar-heading sidebar-top">
             <span>ESPACIO DE TRABAJO</span>
@@ -314,7 +321,7 @@ function App() {
                   />
                 </span>
               </div>
-              : <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span className="page-item-text"><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
+              : <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => choosePage(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span className="page-item-text"><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
           </div>
           <div className="sidebar-bottom"><span className="status-dot" /> Funciona sin conexión <small>Los cambios se guardan en este dispositivo.</small></div>
         </aside>}
@@ -322,22 +329,20 @@ function App() {
         <section className={`board-area ${expanded ? 'board-expanded' : ''}`} aria-label="Pizarra">
           <div className="board-header">
             <div className="board-header-left">
-              {!sidebarOpen && <button className="outline-button sidebar-toggle" aria-label="Mostrar espacio de trabajo" title="Mostrar espacio de trabajo" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} /><span>Mostrar páginas</span></button>}
+              {!sidebarOpen && <button className="outline-button sidebar-toggle" aria-label="Mostrar espacio de trabajo" title="Mostrar páginas" onClick={() => setSidebarOpen(true)}><PanelLeftOpen size={17} /><span>Páginas</span></button>}
               <div><div className="breadcrumb">MI PIZARRA <span>/</span> PÁGINA {pageIndex + 1}</div><h1>Pizarra de clase <span>✦</span></h1><p>Un espacio para explicar, explorar y aprender.</p></div>
             </div>
             <div className="header-buttons">
               <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
-              <span className="header-divider" aria-hidden="true" />
-              <div className="header-group">
+              <div className="action-cluster">
                 <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
-                <button className="outline-button" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={17} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
-                <button className="outline-button" aria-label="Exportar PDF" title="Exportar todas las páginas en PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={17} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
-                <button className="outline-button" aria-label="Exportar PNG" title="Exportar la vista actual en PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /><span>Exportar PNG</span></button>
+                <button className="cluster-btn" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={16} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
+                <button className="cluster-btn" aria-label="Exportar PDF" title="Exportar todas las páginas en PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={16} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
+                <button className="cluster-btn" aria-label="Exportar PNG" title="Exportar la vista actual en PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={16} /><span>Exportar PNG</span></button>
               </div>
-              <span className="header-divider" aria-hidden="true" />
-              <div className="header-group">
-                <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} title={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={toggleExpanded}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
-                <button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" title="Eliminar página" onClick={removePage}><Trash2 size={18} /></button>
+              <div className="action-cluster">
+                <button className="cluster-btn" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} title={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={toggleExpanded}>{expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
+                <button className="cluster-btn danger" disabled={!page} aria-label="Eliminar página" title="Eliminar página" onClick={removePage}><Trash2 size={16} /></button>
               </div>
             </div>
           </div>
@@ -356,7 +361,7 @@ function App() {
               <span className="divider" />
               <div className="tool-group colors">{colors.map((item) => <button key={item} className={`color ${color === item ? 'chosen' : ''}`} style={{ backgroundColor: item }} aria-label={`Color ${item}`} aria-pressed={color === item} onClick={() => { setColor(item); setTool('pen') }} />)}</div>
               <span className="divider" />
-              <label className="size-control">Grosor <input aria-label="Grosor del lápiz" type="range" min="1" max="12" value={width} onChange={(event) => setWidth(Number(event.target.value))} /><span>{width}</span></label>
+              <label className="size-control"><span>Grosor</span> <input aria-label="Grosor del lápiz" type="range" min="1" max="12" value={width} onChange={(event) => setWidth(Number(event.target.value))} /><span>{width}</span></label>
               <div className="toolbar-spacer" />
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
@@ -374,7 +379,7 @@ function App() {
                 <button className="float-btn" onClick={toggleExpanded}><Minimize2 size={15} /><span>Reducir</span></button>
               </div>}
             </div>
-            <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
+            <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label"><span>Estilo de pizarra</span> <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>
           <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><span>Lápiz escribe · dedo desplaza la pizarra</span></div>
         </section>

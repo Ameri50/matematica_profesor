@@ -33,8 +33,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   En la lista de páginas, el botón del lápiz renombra la página actual y el de
   la papelera borra todas las páginas (pide confirmación). El botón del
   encabezado «ESPACIO DE TRABAJO» oculta la barra lateral para ampliar la
-  pizarra; el botón «Mostrar páginas» que aparece arriba a la izquierda de la
-  pizarra la vuelve a mostrar.
+  pizarra; el botón «Páginas» que aparece arriba a la izquierda de la pizarra
+  la vuelve a mostrar. En pantallas estrechas (tablet en vertical o móvil) la
+  barra lateral se abre como un panel deslizante sobre la pizarra y se cierra
+  al elegir una página o tocar fuera de ella.
 - Guardado automático local en IndexedDB, exportación PNG de la vista visible y
   exportación a PDF con todas las páginas (cada página con todo su contenido).
 - Entrada de dibujo limitada al lápiz; el dedo (con cualquier herramienta) y la
@@ -66,7 +68,9 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
 - Interfaz ordenada con modo claro y oscuro: el botón de luna o sol de la barra
   superior cambia el tema y la elección se recuerda en el dispositivo. La
   superficie de la pizarra (y las páginas importadas) se mantiene clara para que
-  la escritura siga siendo legible.
+  la escritura siga siendo legible. En pantallas estrechas la cabecera coloca
+  el título arriba y las acciones en una fila aparte, y los botones de
+  importar/exportar se muestran solo con icono.
 
 Los datos solo se guardan en el navegador y pueden perderse al limpiar los datos
 del sitio, usar modo privado o agotar el almacenamiento. La exportación PNG

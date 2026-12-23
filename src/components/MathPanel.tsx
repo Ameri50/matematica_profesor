@@ -162,11 +162,18 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
       {error && <p className="storage-error" role="alert">{error}</p>}
       {connectFailed && getRecognitionUrl() && (
-        <p className="math-hint" role="status">
-          Si estás en la tablet, abre la pizarra directamente en{' '}
-          <a href={getRecognitionUrl()}>{getRecognitionUrl()}</a>{' '}
-          desde Chrome; ahí se conecta sola.
-        </p>
+        <div className="math-hint" role="status">
+          <p>
+            Si abriste la app desde Vercel, acepta el permiso de red local de Chrome:
+            toca el icono a la izquierda de la dirección → Permisos → Red local →
+            Permitir, y vuelve a intentar.
+          </p>
+          <p>
+            En la tablet también puedes abrir la pizarra directamente en{' '}
+            <a href={getRecognitionUrl()}>{getRecognitionUrl()}</a>{' '}
+            desde Chrome; ahí se conecta sola.
+          </p>
+        </div>
       )}
     </section>
   )

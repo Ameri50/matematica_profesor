@@ -140,8 +140,10 @@ dirección se guarda en la tablet. El certificado HTTPS debe ser válido y
 confiado por la tablet; una dirección HTTP no puede usarse desde una página
 HTTPS como Vercel por las reglas de seguridad del navegador. Si el navegador
 bloquea la conexión (Chrome puede impedir que una página pública hable con la
-red local), abre directamente `https://IP:8000` en Chrome: ahí el campo del
-servidor además desaparece y la conexión es automática.
+red local), acepta el permiso de red local del navegador (icono junto a la
+dirección → Permisos → Red local → Permitir) o abre directamente
+`https://IP:8000` en Chrome: ahí el campo del servidor además desaparece y la
+conexión es automática.
 
 ## Reconocimiento desde la tablet sin la computadora (Hugging Face Spaces)
 

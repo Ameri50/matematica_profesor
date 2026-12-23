@@ -30,6 +30,8 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
 - Dibujar con Pointer Events, color, grosor y presión cuando el navegador la
   reporte; borrador de trazos completos, selección y desplazamiento de trazos.
 - Deshacer/rehacer, desplazar y ampliar la vista, cuadrícula y varias páginas.
+  En la lista de páginas, el botón del lápiz renombra la página actual y el de
+  la papelera borra todas las páginas (pide confirmación).
 - Guardado automático local en IndexedDB, exportación PNG de la vista visible y
   exportación a PDF con todas las páginas (cada página con todo su contenido).
 - Entrada de dibujo limitada al lápiz; el dedo (con cualquier herramienta) y la
@@ -42,6 +44,7 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   corregir) y gráfica automática de
   `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
   grafican ambos lados y se marcan las intersecciones como soluciones).
+  También grafica ecuaciones con `x` e `y` como `x + y = 0` o `x² + y² = 4`.
   Admite, entre otras, operaciones, potencias, raíces, `sin`, `cos`, `tan`,
   `exp` y `log`.
 - Inserción de fórmulas como imágenes vectoriales y gráficas como imágenes en

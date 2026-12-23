@@ -1,4 +1,4 @@
-import { findIntersections, type GraphFunction } from './graph'
+import { findIntersections, type GraphFunction, type ImplicitFunction } from './graph'
 
 const curveColors = ['#496ce9', '#e75d57', '#12a886', '#e1a632']
 
@@ -7,7 +7,64 @@ function formatCoordinate(value: number): string {
   return String(Object.is(rounded, -0) ? 0 : rounded)
 }
 
-export function createGraphImage(curves: GraphFunction[]): string {
+function drawImplicitCurve(ctx: CanvasRenderingContext2D, fn: ImplicitFunction, color: string, unit: number, centerX: number, centerY: number) {
+  const width = ctx.canvas.width
+  const height = ctx.canvas.height
+  const minX = -centerX / unit
+  const maxX = (width - centerX) / unit
+  const minY = -(height - centerY) / unit
+  const maxY = centerY / unit
+  const step = 0.08
+  const columns = Math.ceil((maxX - minX) / step)
+  const rows = Math.ceil((maxY - minY) / step)
+  const values = new Float64Array((columns + 1) * (rows + 1))
+  for (let row = 0; row <= rows; row += 1) {
+    const y = minY + row * step
+    for (let column = 0; column <= columns; column += 1) {
+      values[row * (columns + 1) + column] = fn(minX + column * step, y)
+    }
+  }
+  ctx.strokeStyle = color
+  ctx.lineWidth = 4
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x0 = minX + column * step
+      const y0 = minY + row * step
+      const x1 = x0 + step
+      const y1 = y0 + step
+      const v0 = values[row * (columns + 1) + column]
+      const v1 = values[row * (columns + 1) + column + 1]
+      const v2 = values[(row + 1) * (columns + 1) + column + 1]
+      const v3 = values[(row + 1) * (columns + 1) + column]
+      if (!Number.isFinite(v0) || !Number.isFinite(v1) || !Number.isFinite(v2) || !Number.isFinite(v3)) continue
+      const crossings: Array<[number, number]> = []
+      const crossing = (a: number, b: number, ax: number, ay: number, bx: number, by: number) => {
+        if ((a >= 0) === (b >= 0)) return
+        const t = a / (a - b)
+        crossings.push([centerX + (ax + (bx - ax) * t) * unit, centerY - (ay + (by - ay) * t) * unit])
+      }
+      crossing(v0, v1, x0, y0, x1, y0)
+      crossing(v1, v2, x1, y0, x1, y1)
+      crossing(v2, v3, x1, y1, x0, y1)
+      crossing(v3, v0, x0, y1, x0, y0)
+      if (crossings.length === 2) {
+        ctx.moveTo(crossings[0][0], crossings[0][1])
+        ctx.lineTo(crossings[1][0], crossings[1][1])
+      } else if (crossings.length === 4) {
+        ctx.moveTo(crossings[0][0], crossings[0][1])
+        ctx.lineTo(crossings[1][0], crossings[1][1])
+        ctx.moveTo(crossings[2][0], crossings[2][1])
+        ctx.lineTo(crossings[3][0], crossings[3][1])
+      }
+    }
+  }
+  ctx.stroke()
+}
+
+export function createGraphImage(curves: GraphFunction[], implicit: ImplicitFunction[] = []): string {
   const canvas = document.createElement('canvas')
   canvas.width = 800
   canvas.height = 600
@@ -63,6 +120,9 @@ export function createGraphImage(curves: GraphFunction[]): string {
       previous = py
     }
     ctx.stroke()
+  })
+  implicit.forEach((fn, index) => {
+    drawImplicitCurve(ctx, fn, curveColors[(curves.length + index) % curveColors.length], unit, centerX, centerY)
   })
   if (curves.length === 2) {
     ctx.fillStyle = '#25334f'

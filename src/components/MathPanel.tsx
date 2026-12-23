@@ -4,7 +4,7 @@ import { latestFormulaStrokes } from '../canvas/formulaStrokes'
 import { createRecognitionImage } from '../canvas/recognitionImage'
 import type { Stroke } from '../canvas/types'
 import { createFormulaImage } from '../math/formulaImage'
-import { compileGraph } from '../math/graph'
+import { compileGraphModel } from '../math/graph'
 import { createGraphImage } from '../math/graphImage'
 import { getRecognitionUrl, hasSameOriginRecognition, recognitionRequestUrl, requireLocalRecognition, setRecognitionUrl } from '../services/recognition'
 
@@ -71,12 +71,14 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
     const anchor = recognizedAnchor
     const images: Array<{ src: string; width: number; height: number }> = [preview.image]
     try {
-      const curves = compileGraph(latex)
-      images.push({ src: createGraphImage(curves), width: 300, height: 225 })
+      const model = compileGraphModel(latex)
+      images.push({ src: createGraphImage(model.curves, model.implicit), width: 300, height: 225 })
       onInsert(images, anchor)
-      setInsertNotice(curves.length > 1
+      setInsertNotice(model.curves.length > 1
         ? 'Fórmula y gráfica agregadas junto a la escritura. La gráfica muestra ambos lados de la ecuación; los puntos marcan las soluciones.'
-        : 'Fórmula y gráfica agregadas junto a la escritura.')
+        : model.curves.length === 0
+          ? 'Fórmula y gráfica agregadas junto a la escritura. La gráfica dibuja la ecuación con x e y.'
+          : 'Fórmula y gráfica agregadas junto a la escritura.')
     } catch (reason) {
       onInsert([preview.image], anchor)
       setInsertNotice(`Fórmula agregada junto a la escritura. No se agregó la gráfica: ${reason instanceof Error ? reason.message : 'no se puede graficar esta expresión.'}`)

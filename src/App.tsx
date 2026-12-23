@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
-  Hand, Maximize2, Minimize2, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
+  Hand, Maximize2, Minimize2, Minus, MousePointer2, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
@@ -45,6 +45,9 @@ function App() {
   const [insertNotice, setInsertNotice] = useState('')
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfError, setPdfError] = useState('')
+  const [editingPageId, setEditingPageId] = useState<string | null>(null)
+  const [titleDraft, setTitleDraft] = useState('')
+  const renameCancelled = useRef(false)
   const boardRef = useRef<BoardHandle>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -151,6 +154,38 @@ function App() {
       return copy
     })
   }
+  const startRename = () => {
+    if (!page) return
+    renameCancelled.current = false
+    setTitleDraft(page.title ?? '')
+    setEditingPageId(page.id)
+  }
+  const finishRename = () => {
+    if (editingPageId === null) return
+    const id = editingPageId
+    setEditingPageId(null)
+    if (renameCancelled.current) {
+      renameCancelled.current = false
+      return
+    }
+    const title = titleDraft.trim()
+    setPages((items) => items.map((item) => item.id === id ? { ...item, title: title || undefined } : item))
+  }
+  const clearAllPages = () => {
+    if (!loaded || !window.confirm('¿Borrar todas las páginas y su contenido? No se podrá recuperar.')) return
+    const fresh = makePage()
+    setPages([fresh])
+    setPageId(fresh.id)
+    setHistories({})
+    setEditingPageId(null)
+    setShowMath(false)
+    setExpanded(false)
+    setImportNotice('')
+    setInsertNotice('')
+    setImportError('')
+    setPdfError('')
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+  }
 
   const insertMath = (images: Array<{ src: string; width: number; height: number }>, anchor?: Stroke[]) => {
     if (!page || !boardRef.current) return
@@ -232,9 +267,36 @@ function App() {
         <aside className="sidebar">
           <div className="sidebar-heading">ESPACIO DE TRABAJO</div>
           <div className="workspace-card"><span className="workspace-icon">✳</span><div><strong>Pizarra principal</strong><small>Guardada en tu dispositivo</small></div></div>
-          <div className="sidebar-heading pages-heading"><span>PÁGINAS</span><button className="icon-btn small" aria-label="Añadir página" onClick={addPage} disabled={!loaded}><Plus size={17} /></button></div>
+          <div className="sidebar-heading pages-heading">
+            <span>PÁGINAS</span>
+            <div className="pages-actions">
+              <button className="icon-btn small" aria-label="Editar nombre de la página" title="Editar nombre de la página" onClick={startRename} disabled={!page}><Pencil size={15} /></button>
+              <button className="icon-btn small danger" aria-label="Borrar todas las páginas" title="Borrar todas las páginas" onClick={clearAllPages} disabled={!loaded}><Trash2 size={15} /></button>
+              <button className="icon-btn small" aria-label="Añadir página" title="Añadir página" onClick={addPage} disabled={!loaded}><Plus size={17} /></button>
+            </div>
+          </div>
           <div className="page-list">
-            {pages.map((item, index) => <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
+            {pages.map((item, index) => editingPageId === item.id
+              ? <div key={item.id} className="page-item active page-item-editing">
+                <span className="page-thumb"><PenLine size={17} /></span>
+                <span className="page-item-text">
+                  <strong>Página {index + 1}</strong>
+                  <input
+                    className="page-title-input"
+                    autoFocus
+                    maxLength={60}
+                    placeholder="Nombre de la página"
+                    value={titleDraft}
+                    onChange={(event) => setTitleDraft(event.target.value)}
+                    onBlur={finishRename}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') { renameCancelled.current = false; event.currentTarget.blur() }
+                      else if (event.key === 'Escape') { renameCancelled.current = true; event.currentTarget.blur() }
+                    }}
+                  />
+                </span>
+              </div>
+              : <button key={item.id} className={`page-item ${item.id === pageId ? 'active' : ''}`} onClick={() => setPageId(item.id)}><span className="page-thumb"><PenLine size={17} /></span><span className="page-item-text"><strong>Página {index + 1}</strong><small>{item.title ?? `${item.strokes.length} trazos`}</small></span></button>)}
           </div>
           <div className="sidebar-bottom"><span className="status-dot" /> Funciona sin conexión <small>Los cambios se guardan en este dispositivo.</small></div>
         </aside>

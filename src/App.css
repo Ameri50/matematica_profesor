@@ -21,9 +21,14 @@
 .workspace-icon { background: #5273e6; border-radius: 8px; width: 34px; height: 34px; display: grid; place-items: center; color: #fff; font-size: 20px; }
 .workspace-card strong, .page-item strong { font-size: 12px; }
 .pages-heading { margin-top: 35px; display: flex; align-items: center; justify-content: space-between; }
+.pages-actions { display: flex; align-items: center; gap: 2px; }
 .icon-btn.small { min-height: 28px; min-width: 28px; }
 .page-list { margin-top: 8px; display: grid; gap: 5px; max-height: 42vh; overflow-y: auto; }
-.page-item { border: 0; background: transparent; text-align: left; border-radius: 10px; padding: 9px; color: #68778f; display: flex; gap: 10px; align-items: center; }
+.page-item { border: 0; background: transparent; text-align: left; border-radius: 10px; padding: 9px; color: #68778f; display: flex; gap: 10px; align-items: center; min-width: 0; }
+.page-item-text { min-width: 0; flex: 1; }
+.page-item-text strong, .page-item-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-item-editing { cursor: default; }
+.page-title-input { display: block; width: 100%; margin-top: 4px; border: 1px solid #bac8e3; border-radius: 6px; padding: 4px 6px; font-size: 11px; color: #25334f; background: #fff; box-sizing: border-box; }
 .page-item.active { background: #f3f6ff; color: #4365d4; }
 .page-thumb { width: 36px; height: 39px; background: white; border: 1px solid #e2e8f3; border-radius: 5px; display: grid; place-items: center; color: #9eafd0; }
 .sidebar-bottom { margin: auto 8px 0; padding: 18px 0 0; font-size: 11px; font-weight: 700; border-top: 1px solid #edf0f6; color: #607087; }

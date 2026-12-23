@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compileGraph, findIntersections } from '../src/math/graph.ts'
+import { compileGraph, compileGraphModel, findIntersections } from '../src/math/graph.ts'
 
 test('gráfica una parábola y respeta los valores calculados', () => {
   const [graph] = compileGraph('y=x^2+2x-3')
@@ -46,9 +46,24 @@ test('encuentra las soluciones de una ecuación como intersecciones', () => {
   assert.ok(Math.abs(quadratic[1] - 2) < 1e-4)
 })
 
+test('grafica ecuaciones con y como curvas implícitas', () => {
+  const line = compileGraphModel('x+y=0')
+  assert.equal(line.curves.length, 0)
+  assert.equal(line.implicit.length, 1)
+  assert.ok(Math.abs(line.implicit[0](1, -1)) < 1e-12)
+  assert.ok(Math.abs(line.implicit[0](1, 2) - 3) < 1e-12)
+  const circle = compileGraphModel('x^2+y^2=4')
+  assert.equal(circle.implicit.length, 1)
+  assert.ok(Math.abs(circle.implicit[0](2, 0)) < 1e-12)
+  assert.ok(Math.abs(circle.implicit[0](0, 3) - 5) < 1e-12)
+  assert.throws(() => compileGraphModel('x+y=a'))
+})
+
 test('rechaza símbolos, comandos y ecuaciones no admitidas', () => {
   assert.throws(() => compileGraph('y=z+1'))
   assert.throws(() => compileGraph('a+b=c+d'))
   assert.throws(() => compileGraph('y=x=1'))
   assert.throws(() => compileGraph(''))
+  assert.throws(() => compileGraphModel('x=y=1'))
+  assert.throws(() => compileGraphModel('y=x+y'))
 })

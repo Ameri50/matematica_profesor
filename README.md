@@ -30,7 +30,8 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
 - Dibujar con Pointer Events, color, grosor y presión cuando el navegador la
   reporte; borrador de trazos completos, selección y desplazamiento de trazos.
 - Deshacer/rehacer, desplazar y ampliar la vista, cuadrícula y varias páginas.
-- Guardado automático local en IndexedDB y exportación PNG de la vista visible.
+- Guardado automático local en IndexedDB, exportación PNG de la vista visible y
+  exportación a PDF con todas las páginas (cada página con todo su contenido).
 - Entrada de dibujo limitada al lápiz; la herramienta mano permite desplazar
   la pizarra con el dedo. Depende de que el navegador identifique correctamente
   `pointerType=pen`.
@@ -46,7 +47,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   borrador, deshacer/rehacer y guardado local. La imagen insertada muestra la
   vista inicial; para modificar la función hay que generar otra gráfica.
 - Importación local de PDF y Word `.docx` para escribir encima; cada página
-  importada se añade a la pizarra como fondo. La resolución es manual: no se
+  importada se añade a la pizarra como fondo. Las páginas de PDF se guardan
+  como imagen PNG de alta resolución (hasta 1600 px de ancho) y la vista se
+  ajusta para mostrar la página completa; son imágenes, no documentos
+  editables. La resolución es manual: no se
   reconocen ni resuelven automáticamente los ejercicios del documento.
 - Vista ampliada y fondos de puntos, cuadrícula, rayas, blanco o papel crema,
   guardados por página.
@@ -181,15 +185,20 @@ se agota se muestra un error. Los PDF protegidos o dañados pueden no abrirse.
 Word se convierte a una representación simplificada: el diseño, los saltos de
 página, fórmulas de Word y otros objetos pueden cambiar o perderse. Comprueba
 siempre el documento original antes de utilizarlo en clase. Las páginas
-importadas son imágenes, no documentos editables; usa el lápiz para resolver
-encima y la herramienta mano para moverte. El reconocimiento solo interpreta
+importadas son imágenes, no documentos editables (no se puede modificar el
+texto impreso del PDF o Word); usa el lápiz para escribir encima y la
+herramienta mano para moverte. El reconocimiento solo interpreta
 los trazos de la página, no el texto impreso del documento.
 
-Usa **Agrandar pizarra** para ocupar la ventana (Esc o **Reducir** para
-salir) y el selector **Estilo de pizarra** para cambiar el fondo. El fondo de
-un documento importado puede cubrir el estilo. La exportación PNG incluye el
-contenido visible, pero no sustituye al archivo original ni guarda las demás
-páginas.
+Usa **Agrandar pizarra** para pasar a pantalla completa (oculta las barras del
+navegador cuando el dispositivo lo permite; Esc o **Reducir** para salir). En
+ese modo el panel **Reconocer y graficar** se abre como un panel flotante
+pequeño sobre la pizarra, que queda a pantalla completa. El selector
+**Estilo de pizarra** cambia el fondo. El fondo de
+un documento importado puede cubrir el estilo. **Exportar PNG** descarga solo
+el contenido visible de la página actual; **Exportar PDF** descarga todas las
+páginas en un PDF, cada una con todo su contenido. Ninguna exportación sustituye
+al archivo original ni es un documento editable.
 
 ## Próximas fases
 

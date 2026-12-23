@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { BoardHandle, BoardImage, BoardStyle, Point, Stroke, Tool } from './types'
+import { drawStroke } from './draw'
 import { placeBesideStrokes } from './placement'
 
 type Props = {
@@ -41,29 +42,6 @@ function distance(point: Point, a: Point, b: Point) {
 
 function hit(stroke: Stroke, point: Point, radius: number) {
   return stroke.points.some((p, index) => distance(point, stroke.points[index - 1] ?? p, p) <= radius + stroke.width / 2)
-}
-
-function drawStroke(context: CanvasRenderingContext2D, stroke: Stroke) {
-  const points = stroke.points
-  context.strokeStyle = stroke.color
-  context.fillStyle = stroke.color
-  context.lineCap = 'round'
-  context.lineJoin = 'round'
-  if (points.length === 1) {
-    context.beginPath()
-    context.arc(points[0].x, points[0].y, stroke.width * points[0].pressure / 2, 0, Math.PI * 2)
-    context.fill()
-    return
-  }
-  for (let index = 1; index < points.length; index++) {
-    const a = points[index - 1]
-    const b = points[index]
-    context.lineWidth = stroke.width * (a.pressure + b.pressure) / 2
-    context.beginPath()
-    context.moveTo(a.x, a.y)
-    context.lineTo(b.x, b.y)
-    context.stroke()
-  }
 }
 
 function drawBackground(ctx: CanvasRenderingContext2D, style: BoardStyle, width: number, height: number, offset: { x: number; y: number }, scale: number) {

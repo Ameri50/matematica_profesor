@@ -2,12 +2,15 @@ import type { BoardImage, Page } from '../canvas/types'
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024
 const MAX_PAGES = 20
-const PAGE_WIDTH = 900
-const PAGE_HEIGHT = 1200
+const PDF_WIDTH = 1600
+const PDF_MAX_HEIGHT = 2400
+const WORD_WIDTH = 900
+const WORD_PAGE_HEIGHT = 1200
 
-function imagePage(canvas: HTMLCanvasElement, title: string): Page {
+function imagePage(canvas: HTMLCanvasElement, title: string, format: 'png' | 'jpeg' = 'jpeg'): Page {
   const background: BoardImage = {
-    id: crypto.randomUUID(), src: canvas.toDataURL('image/jpeg', 0.9),
+    id: crypto.randomUUID(),
+    src: format === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92),
     x: 0, y: 0, width: canvas.width, height: canvas.height,
   }
   return { id: crypto.randomUUID(), strokes: [], background, title, style: 'blank' }
@@ -28,7 +31,7 @@ async function importPdf(file: File): Promise<Page[]> {
       if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0) {
         throw new Error(`La página ${index} del PDF tiene dimensiones inválidas.`)
       }
-      const scale = Math.min(PAGE_WIDTH / viewport.width, 1800 / viewport.height)
+      const scale = Math.min(PDF_WIDTH / viewport.width, PDF_MAX_HEIGHT / viewport.height)
       const scaled = page.getViewport({ scale })
       const canvas = document.createElement('canvas')
       canvas.width = Math.ceil(scaled.width)
@@ -36,7 +39,7 @@ async function importPdf(file: File): Promise<Page[]> {
       const context = canvas.getContext('2d')
       if (!context) throw new Error('No se pudo preparar la página del PDF.')
       await page.render({ canvas, canvasContext: context, viewport: scaled, background: '#ffffff' }).promise
-      pages.push(imagePage(canvas, `${file.name} · ${index}`))
+      pages.push(imagePage(canvas, `${file.name} · ${index}`, 'png'))
       page.cleanup()
     }
     return pages
@@ -75,13 +78,13 @@ async function importWord(file: File): Promise<Page[]> {
   try {
     await Promise.all(Array.from(container.querySelectorAll('img'), (image) => image.decode()))
     const height = Math.max(1, Math.ceil(container.scrollHeight))
-    if (height > PAGE_HEIGHT * MAX_PAGES) throw new Error(`El documento es demasiado largo. El máximo es ${MAX_PAGES} páginas.`)
-    const rendered = await html2canvas(container, { backgroundColor: '#ffffff', scale: 1, width: PAGE_WIDTH, height, windowWidth: PAGE_WIDTH })
+    if (height > WORD_PAGE_HEIGHT * MAX_PAGES) throw new Error(`El documento es demasiado largo. El máximo es ${MAX_PAGES} páginas.`)
+    const rendered = await html2canvas(container, { backgroundColor: '#ffffff', scale: 1, width: WORD_WIDTH, height, windowWidth: WORD_WIDTH })
     const pages: Page[] = []
-    for (let y = 0; y < height; y += PAGE_HEIGHT) {
+    for (let y = 0; y < height; y += WORD_PAGE_HEIGHT) {
       const canvas = document.createElement('canvas')
-      canvas.width = PAGE_WIDTH
-      canvas.height = Math.min(PAGE_HEIGHT, height - y)
+      canvas.width = WORD_WIDTH
+      canvas.height = Math.min(WORD_PAGE_HEIGHT, height - y)
       const context = canvas.getContext('2d')
       if (!context) throw new Error('No se pudo preparar la página del documento.')
       context.fillStyle = '#fff'

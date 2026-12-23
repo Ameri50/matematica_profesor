@@ -66,10 +66,20 @@ h1 span { color: #e8b44f; font-size: 19px; }
 .check-label input { accent-color: #5576e8; width: 16px; height: 16px; }
 .board-style-label { display: flex; align-items: center; gap: 8px; color: #78889f; font-size: 11px; }
 .board-style-label select { border: 1px solid #e1e6f0; border-radius: 7px; background: white; color: #53647d; padding: 7px; }
-.board-expanded { position: fixed; inset: 0; z-index: 15; background: #f5f7fc; padding: 12px 18px; overflow: auto; }
-.board-expanded .board-header { margin-bottom: 10px; }
-.board-expanded .board-header p, .board-expanded .breadcrumb { display: none; }
-.board-expanded .board-frame { min-height: 360px; }
+.board-area.board-expanded { position: fixed; inset: 0; z-index: 15; background: #fff; padding: 0; overflow: hidden; height: 100dvh; display: flex; flex-direction: column; }
+.board-expanded .board-header, .board-expanded .device-bar { display: none; }
+.board-expanded .board-frame { flex: 1; min-height: 0; border: 0; border-radius: 0; box-shadow: none; position: relative; }
+.board-expanded .toolbar { min-height: 52px; padding: 4px 10px; gap: 8px; }
+.board-expanded .canvas-container { min-height: 0; }
+.board-expanded .board-footer { min-height: 44px; padding: 2px 10px; }
+.board-expanded .math-panel { position: absolute; left: 10px; bottom: 56px; z-index: 8; width: min(300px, 76vw); max-height: 44dvh; padding: 8px 10px; border: 1px solid #dbe3f4; border-radius: 12px; background: #f8fafff5; box-shadow: 0 8px 24px #32456126; }
+.board-expanded .math-panel-heading h2 { font-size: 12px; }
+.board-expanded .math-panel-heading p, .board-expanded .math-panel > p.math-hint { display: none; }
+.board-expanded .math-panel .recognize-button { min-height: 34px; padding: 0 10px; font-size: 12px; }
+.board-expanded .math-panel .formula-correction { margin-top: 4px; }
+.expanded-float { position: absolute; top: 10px; right: 10px; z-index: 9; display: flex; gap: 6px; }
+.float-btn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dbe3f4; border-radius: 999px; background: #fffffff5; box-shadow: 0 4px 12px #3245611f; color: #53647d; font-size: 11px; font-weight: 700; padding: 6px 11px; }
+.float-btn.active { color: #fff; background: #5273e6; border-color: #5273e6; }
 .device-bar { display: flex; justify-content: space-between; gap: 12px; padding: 14px 4px 0; color: #93a0b2; font-size: 11px; }
 .storage-error { color: #a52e28; background: #fff1f0; border: 1px solid #f4c9c6; border-radius: 9px; font-size: 13px; padding: 10px 12px; }
 .import-notice { color: #73560f; background: #fff8df; border: 1px solid #ecdca8; border-radius: 9px; font-size: 12px; padding: 9px 12px; }
@@ -102,5 +112,5 @@ h1 span { color: #e8b44f; font-size: 19px; }
 .document-import-render img { max-width: 100%; height: auto; }
 .primary-button { background: #5273e6; border-color: #5273e6; color: #fff; margin-top: 5px; padding: 0 22px; }
 @media (max-width: 900px) { .sidebar { width: 190px; }.topbar { gap: 15px; }.brand { min-width: 180px; }.board-area { padding: 24px 20px 15px; }.save-status { max-width: 155px; } }
-@media (max-width: 650px) { .topbar { height: 62px; padding: 0 15px; }.brand { min-width: 0; }.document-title, .save-status { display: none; }.sidebar { display: none; }.board-area { padding: 20px 12px 12px; }.board-header { align-items: center; flex-wrap: wrap; }.board-header p { display: none; }.header-buttons .outline-button span { display: none; }.header-buttons .outline-button { width: 42px; padding: 0; }.toolbar { gap: 8px; padding: 6px; }.divider { display: none; }.colors { gap: 6px; }.size-control input { width: 50px; }.toolbar-spacer { display: none; }.board-footer { flex-wrap: wrap; }.board-frame { min-height: 65dvh; }.device-bar { flex-wrap: wrap; }.board-expanded { padding: 8px; }.board-expanded .board-frame { min-height: 60dvh; } }
+@media (max-width: 650px) { .topbar { height: 62px; padding: 0 15px; }.brand { min-width: 0; }.document-title, .save-status { display: none; }.sidebar { display: none; }.board-area { padding: 20px 12px 12px; }.board-header { align-items: center; flex-wrap: wrap; }.board-header p { display: none; }.header-buttons .outline-button span { display: none; }.header-buttons .outline-button { width: 42px; padding: 0; }.toolbar { gap: 8px; padding: 6px; }.divider { display: none; }.colors { gap: 6px; }.size-control input { width: 50px; }.toolbar-spacer { display: none; }.board-footer { flex-wrap: wrap; }.board-frame { min-height: 65dvh; }.device-bar { flex-wrap: wrap; } }
 @media (max-width: 700px) { .math-open { white-space: normal; font-size: 11px; padding: 6px 9px; }.math-panel { max-height: 42dvh; padding: 8px; }.math-actions .outline-button, .math-actions .primary-button { width: auto; padding: 0 12px; } }

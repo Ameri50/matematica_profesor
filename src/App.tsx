@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileUp,
+  ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
   Hand, Maximize2, Minimize2, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
@@ -41,10 +41,14 @@ function App() {
   const [importError, setImportError] = useState('')
   const [importNotice, setImportNotice] = useState('')
   const [insertNotice, setInsertNotice] = useState('')
+  const [pdfExporting, setPdfExporting] = useState(false)
+  const [pdfError, setPdfError] = useState('')
   const boardRef = useRef<BoardHandle>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const saveQueue = useRef(Promise.resolve())
+  const fittedScaleRef = useRef<number | null>(null)
+  const scaleRef = useRef(1)
   const page = pages.find((item) => item.id === pageId)
   const pageIndex = pages.findIndex((item) => item.id === pageId)
   const history = histories[pageId] ?? emptyHistory()
@@ -80,9 +84,32 @@ function App() {
     if (!pageId) return
     const background = page?.background
     const container = canvasContainerRef.current
-    setScale(background && container ? Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height)) : 1)
+    if (background && container) {
+      const next = Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height))
+      fittedScaleRef.current = next
+      setScale(next)
+    } else {
+      fittedScaleRef.current = null
+      setScale(1)
+    }
     setInsertNotice('')
   }, [pageId, page?.background])
+
+  useEffect(() => { scaleRef.current = scale }, [scale])
+
+  useEffect(() => {
+    const container = canvasContainerRef.current
+    const background = page?.background
+    if (!container || !background) return
+    const observer = new ResizeObserver(() => {
+      if (fittedScaleRef.current === null || scaleRef.current !== fittedScaleRef.current) return
+      const next = Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height))
+      fittedScaleRef.current = next
+      setScale(next)
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [page?.background])
 
   const commit = useCallback((strokes: Stroke[], graphs: BoardImage[]) => {
     if (!page) return
@@ -152,12 +179,43 @@ function App() {
     }
   }
 
+  const exportPdf = async () => {
+    setPdfError('')
+    setPdfExporting(true)
+    try {
+      const { exportPagesToPdf } = await import('./canvas/exportPdf')
+      await exportPagesToPdf(pages)
+    } catch (reason) {
+      setPdfError(reason instanceof Error ? `No se pudo exportar el PDF: ${reason.message}` : 'No se pudo exportar el PDF.')
+    } finally {
+      setPdfExporting(false)
+    }
+  }
+
   useEffect(() => {
     if (!expanded) return
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded])
+
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setExpanded(false) }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleExpanded = () => {
+    const next = !expanded
+    setExpanded(next)
+    if (next) {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        void document.documentElement.requestFullscreen().catch(() => {})
+      }
+    } else if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {})
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -185,12 +243,14 @@ function App() {
               <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
               <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
               <button className="outline-button" aria-label="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={17} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
-              <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={() => setExpanded((value) => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
+              <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={toggleExpanded}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
+              <button className="outline-button" aria-label="Exportar PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={17} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
               <button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button>
             </div>
           </div>
           {saveState.startsWith('No se pudo') && <p className="storage-error" role="alert">{saveState}</p>}
           {importError && <p className="storage-error" role="alert">{importError}</p>}
+          {pdfError && <p className="storage-error" role="alert">{pdfError}</p>}
           {importNotice && <p className="import-notice" role="status">{importNotice}</p>}
           <div className="board-frame">
             <div className="toolbar">
@@ -214,8 +274,12 @@ function App() {
               {!loaded && <div className="loading-board">{saveState}</div>}
               {page && !page.background && !page.strokes.length && !page.graphs?.length && <div className="canvas-hint">✦ &nbsp; Tu próxima gran idea comienza aquí</div>}
               <div className="canvas-controls">
-                <button aria-label="Alejar" onClick={() => setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10))}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10))}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
+                <button aria-label="Alejar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10)) }}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10)) }}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { fittedScaleRef.current = null; setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
               </div>
+              {expanded && <div className="expanded-float">
+                <button className={`float-btn ${showMath ? 'active' : ''}`} aria-pressed={showMath} onClick={() => setShowMath((open) => !open)}><Sparkles size={15} /><span>Reconocer</span></button>
+                <button className="float-btn" onClick={toggleExpanded}><Minimize2 size={15} /><span>Reducir</span></button>
+              </div>}
             </div>
             <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>

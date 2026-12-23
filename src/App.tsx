@@ -123,12 +123,15 @@ function App() {
     })
   }
 
-  const insertMath = (image: { src: string; width: number; height: number }) => {
+  const insertMath = (images: Array<{ src: string; width: number; height: number }>) => {
     if (!page || !boardRef.current) return
-    const position = boardRef.current.insertPosition(image)
-    const graph = { id: crypto.randomUUID(), src: image.src, x: position.x, y: position.y, width: position.width, height: position.height }
-    commit(page.strokes, [...(page.graphs ?? []), graph])
-    setInsertNotice(position.visible ? '' : 'El resultado se agregó junto a la escritura, fuera de la vista. Usa la mano o aleja la pizarra para verlo.')
+    const positions = boardRef.current.insertPositions(images.map((image) => ({ width: image.width, height: image.height })))
+    const graphs = images.map((image, index) => {
+      const position = positions[index]
+      return { id: crypto.randomUUID(), src: image.src, x: position.x, y: position.y, width: position.width, height: position.height }
+    })
+    commit(page.strokes, [...(page.graphs ?? []), ...graphs])
+    setInsertNotice(positions.every((position) => position.visible) ? '' : 'El resultado se agregó junto a la escritura, fuera de la vista. Usa la mano o aleja la pizarra para verlo.')
   }
 
   const importFile = async (file: File) => {

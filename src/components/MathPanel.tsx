@@ -10,7 +10,7 @@ import { requireLocalRecognition } from '../services/recognition'
 type Props = {
   strokes: Stroke[]
   onClose: () => void
-  onInsert: (image: { src: string; width: number; height: number }) => void
+  onInsert: (images: Array<{ src: string; width: number; height: number }>) => void
 }
 
 export function MathPanel({ strokes, onClose, onInsert }: Props) {
@@ -20,6 +20,8 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [error, setError] = useState('')
   const [latex, setLatex] = useState('')
   const [inserted, setInserted] = useState(false)
+  const [graphAdded, setGraphAdded] = useState(false)
+  const autoInserted = useRef(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
   const current = recognizedStrokes === strokes
@@ -42,6 +44,25 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
     })
     return () => { active = false }
   }, [latex])
+
+  useEffect(() => {
+    if (!current || !latex || !preview?.image || autoInserted.current) return
+    autoInserted.current = true
+    const images: Array<{ src: string; width: number; height: number }> = [preview.image]
+    try {
+      const fn = compileGraph(latex)
+      images.push({ src: createGraphImage(fn), width: 300, height: 225 })
+      onInsert(images)
+      setInserted(true)
+      setGraphAdded(true)
+      setError('')
+    } catch {
+      onInsert([preview.image])
+      setInserted(true)
+      setGraphAdded(false)
+      setError('')
+    }
+  }, [current, latex, preview?.image, onInsert])
 
   const recognize = async () => {
     setError('')
@@ -73,30 +94,14 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       setRecognizedStrokes(snapshot)
       setLatex(data.latex)
       setInserted(false)
+      setGraphAdded(false)
+      autoInserted.current = false
     } catch (reason) {
       if (active.current) setError(reason instanceof TypeError
         ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
         : reason instanceof Error ? reason.message : 'Error inesperado durante el reconocimiento.')
     } finally {
       if (active.current) setLoading(false)
-    }
-  }
-
-  const insertFormula = () => {
-    if (!current || !preview?.image) return
-    onInsert(preview.image)
-    setInserted(true)
-    setError('')
-  }
-
-  const insertGraph = () => {
-    try {
-      if (!current) throw new Error('La pizarra cambió. Reconoce de nuevo la fórmula.')
-      const fn = compileGraph(latex)
-      onInsert({ src: createGraphImage(fn), width: 300, height: 225 })
-      setError('')
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'No se pudo crear el gráfico.')
     }
   }
 
@@ -113,8 +118,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         </button>
         {latex && current && <>
           <div className="formula-preview" aria-label="Fórmula reconocida">{preview?.image ? <img src={preview.image.src} width={preview.image.width} height={preview.image.height} alt={latex} /> : <span>{preview?.error ? 'Fórmula no válida' : 'Preparando fórmula…'}</span>}</div>
-          <button className="primary-button" onClick={insertFormula} disabled={!preview?.image}>{inserted ? 'Agregar fórmula otra vez' : 'Agregar fórmula junto a mi escritura'}</button>
-          <button className="outline-button" onClick={insertGraph} disabled={!preview?.image}>Agregar gráfica</button>
+          {inserted && <p className="math-hint" role="status">{graphAdded ? 'Fórmula y gráfica agregadas junto a la escritura.' : 'Fórmula agregada junto a la escritura.'}</p>}
         </>}
       </div>
       <p className="math-hint">Se reconoce una fórmula por página; los trazos originales no se modifican. Si no es correcta, corrígela o vuelve a escribirla. El reconocimiento requiere el servidor local.</p>

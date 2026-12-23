@@ -36,7 +36,7 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora y gráfica de
+  ejecuta en tu computadora y gráfica automática de
   `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
   potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
 - Inserción de fórmulas como imágenes vectoriales y gráficas como imágenes en

@@ -86,6 +86,7 @@ h1 span { color: #e8b44f; font-size: 19px; }
 .formula-preview span { display: block; padding: 10px; color: #718198; font-size: 12px; }
 .formula-correction { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: #53647d; font-size: 12px; }
 .formula-correction input { min-width: 180px; flex: 1; border: 1px solid #bac8e3; border-radius: 8px; padding: 9px; color: #25334f; }
+.link-button { background: none; border: 0; padding: 0; color: #496ce9; font: inherit; text-decoration: underline; cursor: pointer; }
 .insert-notice { margin: 0; padding: 7px 16px; color: #73560f; background: #fff8df; font-size: 12px; }
 .recognize-button { color: #496ce9; border-color: #b6c7f7; }
 .spin { animation: spin 1s linear infinite; }

@@ -23,6 +23,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [insertNotice, setInsertNotice] = useState('')
   const [recognitionUrl, setRecognitionUrlState] = useState(() => getRecognitionUrl())
   const [sameOriginServer, setSameOriginServer] = useState(false)
+  const [editingServer, setEditingServer] = useState(false)
   const [connectFailed, setConnectFailed] = useState(false)
   const autoInserted = useRef(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
@@ -136,19 +137,25 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       <div className="math-actions">
         {sameOriginServer
           ? <p className="math-hint" role="status">Conectado al servidor de reconocimiento de este equipo.</p>
-          : (!getRecognitionUrl() || window.location.protocol === 'https:') && <label className="formula-correction">
-            Servidor de reconocimiento
-            <input
-              value={recognitionUrl}
-              placeholder="https://IP-DE-LA-COMPUTADORA:8000"
-              maxLength={300}
-              onChange={(event) => {
-                const value = event.target.value
-                setRecognitionUrlState(value)
-                setRecognitionUrl(value)
-              }}
-            />
-          </label>}
+          : recognitionUrl && !editingServer
+            ? <p className="math-hint" role="status">
+              Servidor: <strong>{recognitionUrl}</strong>{' '}
+              <button type="button" className="link-button" onClick={() => setEditingServer(true)}>Cambiar</button>
+            </p>
+            : (!getRecognitionUrl() || window.location.protocol === 'https:' || editingServer) && <label className="formula-correction">
+              Servidor de reconocimiento
+              <input
+                value={recognitionUrl}
+                placeholder="https://IP-DE-LA-COMPUTADORA:8000"
+                maxLength={300}
+                onChange={(event) => {
+                  const value = event.target.value
+                  setRecognitionUrlState(value)
+                  setRecognitionUrl(value)
+                }}
+                onBlur={() => setEditingServer(false)}
+              />
+            </label>}
         <button className="outline-button recognize-button" onClick={recognize} disabled={loading || !strokes.length}>
           {loading ? <LoaderCircle className="spin" size={18} /> : <ScanLine size={18} />}
           {loading ? 'Reconociendo…' : 'Reconocer escritura'}

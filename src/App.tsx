@@ -152,9 +152,9 @@ function App() {
     })
   }
 
-  const insertMath = (images: Array<{ src: string; width: number; height: number }>) => {
+  const insertMath = (images: Array<{ src: string; width: number; height: number }>, anchor?: Stroke[]) => {
     if (!page || !boardRef.current) return
-    const positions = boardRef.current.insertPositions(images.map((image) => ({ width: image.width, height: image.height })))
+    const positions = boardRef.current.insertPositions(images.map((image) => ({ width: image.width, height: image.height })), anchor)
     const graphs = images.map((image, index) => {
       const position = positions[index]
       return { id: crypto.randomUUID(), src: image.src, x: position.x, y: position.y, width: position.width, height: position.height }

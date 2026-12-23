@@ -11,12 +11,13 @@ import { getRecognitionUrl, hasSameOriginRecognition, recognitionRequestUrl, req
 type Props = {
   strokes: Stroke[]
   onClose: () => void
-  onInsert: (images: Array<{ src: string; width: number; height: number }>) => void
+  onInsert: (images: Array<{ src: string; width: number; height: number }>, anchor?: Stroke[]) => void
 }
 
 export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const currentStrokes = useRef(strokes)
   const active = useRef(false)
+  const autoInserted = useRef(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [latex, setLatex] = useState('')
@@ -28,6 +29,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [editingServer, setEditingServer] = useState(false)
   const [connectFailed, setConnectFailed] = useState(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
+  const [recognizedAnchor, setRecognizedAnchor] = useState<Stroke[]>([])
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
   const current = recognizedStrokes === strokes
   const preview = rendered?.latex === latex ? rendered : null
@@ -66,20 +68,29 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const insert = () => {
     if (!latex || !preview?.image || currentStrokes.current !== recognizedStrokes) return
     setError('')
+    const anchor = recognizedAnchor
     const images: Array<{ src: string; width: number; height: number }> = [preview.image]
     try {
       const curves = compileGraph(latex)
       images.push({ src: createGraphImage(curves), width: 300, height: 225 })
-      onInsert(images)
+      onInsert(images, anchor)
       setInsertNotice(curves.length > 1
         ? 'Fórmula y gráfica agregadas junto a la escritura. La gráfica muestra ambos lados de la ecuación; los puntos marcan las soluciones.'
         : 'Fórmula y gráfica agregadas junto a la escritura.')
     } catch (reason) {
-      onInsert([preview.image])
+      onInsert([preview.image], anchor)
       setInsertNotice(`Fórmula agregada junto a la escritura. No se agregó la gráfica: ${reason instanceof Error ? reason.message : 'no se puede graficar esta expresión.'}`)
     }
     setInsertedLatex(latex)
   }
+
+  const readyToInsert = current && !!latex && !!preview?.image
+  useEffect(() => {
+    if (!readyToInsert || autoInserted.current) return
+    autoInserted.current = true
+    insert()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readyToInsert])
 
   const recognize = async () => {
     setError('')
@@ -111,9 +122,11 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       if (!active.current) return
       if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
       setRecognizedStrokes(snapshot)
+      setRecognizedAnchor(target)
       setLatex(data.latex)
       setInsertedLatex(null)
       setInsertNotice('')
+      autoInserted.current = false
     } catch (reason) {
       if (active.current) {
         if (reason instanceof TypeError) setConnectFailed(true)
@@ -129,7 +142,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   return (
     <section className="math-panel" aria-label="Reconocer escritura">
       <div className="math-panel-heading">
-        <div><h2>Tu escritura en la misma pizarra</h2><p>Escribe una fórmula con el lápiz y reconoce solo sus trazos. Revisa y corrige el resultado antes de agregarlo.</p></div>
+        <div><h2>Tu escritura en la misma pizarra</h2><p>Escribe una fórmula con el lápiz y pulsa Reconocer escritura: la fórmula y su gráfica se agregan solas junto a tu escritura. Si no es correcta, corrígela y pulsa Agregar corrección.</p></div>
         <button className="icon-btn" aria-label="Cerrar herramientas de reconocimiento" onClick={onClose}><X size={20} /></button>
       </div>
       <div className="math-actions">
@@ -179,12 +192,12 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
             />
           </label>
           <button className="primary-button" onClick={insert} disabled={!preview?.image || insertedLatex === latex}>
-            {insertedLatex === latex ? 'Agregada a la pizarra' : 'Agregar a la pizarra'}
+            {insertedLatex === latex ? 'Agregada a la pizarra' : insertedLatex === null ? 'Agregar a la pizarra' : 'Agregar corrección a la pizarra'}
           </button>
           {insertedLatex === latex && insertNotice && <p className="math-hint" role="status">{insertNotice}</p>}
         </>}
       </div>
-      <p className="math-hint">Si eliges «La última fórmula escrita» se reconoce solo el grupo de trazos más reciente, para no mezclar fórmulas anteriores de la página. Nada se agrega a la pizarra hasta que pulses «Agregar a la pizarra»; los trazos originales no se modifican. El reconocimiento requiere el servidor local.</p>
+      <p className="math-hint">Si eliges «La última fórmula escrita» se reconoce solo el grupo de trazos más reciente, para no mezclar fórmulas anteriores. La fórmula y la gráfica (si se puede graficar) se agregan automáticamente al lado de los trazos reconocidos; si algo no está bien, corrige el texto y pulsa «Agregar corrección a la pizarra». Los trazos originales no se modifican. El reconocimiento requiere el servidor local.</p>
       {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
       {error && <p className="storage-error" role="alert">{error}</p>}
       {connectFailed && getRecognitionUrl() && (

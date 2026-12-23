@@ -164,7 +164,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
         width: (canvas?.clientWidth ?? 800) / scale, height: (canvas?.clientHeight ?? 600) / scale,
       }, size)
     },
-    insertPositions: (sizes) => {
+    insertPositions: (sizes, anchor) => {
       const canvas = canvasRef.current
       const scale = propsRef.current.scale
       const viewport = {
@@ -172,8 +172,9 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
         width: (canvas?.clientWidth ?? 800) / scale, height: (canvas?.clientHeight ?? 600) / scale,
       }
       const images = propsRef.current.graphs.map((image) => ({ ...image }))
+      const strokes = anchor?.length ? anchor : propsRef.current.strokes
       return sizes.map((size) => {
-        const position = placeBesideStrokes(propsRef.current.strokes, images, viewport, size)
+        const position = placeBesideStrokes(strokes, images, viewport, size)
         images.push({ id: crypto.randomUUID(), src: '', x: position.x, y: position.y, width: size.width, height: size.height })
         return position
       })

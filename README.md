@@ -37,8 +37,9 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   correctamente `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora (por defecto solo la última fórmula escrita, con
-  el resultado editable antes de agregarlo) y gráfica automática de
+  ejecuta en tu computadora (por defecto solo la última fórmula escrita; la
+  fórmula y su gráfica se agregan solas junto a la escritura y se pueden
+  corregir) y gráfica automática de
   `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
   grafican ambos lados y se marcan las intersecciones como soluciones).
   Admite, entre otras, operaciones, potencias, raíces, `sin`, `cos`, `tan`,
@@ -96,11 +97,11 @@ Abre <http://127.0.0.1:8000> en la computadora. Escribe una fórmula, pulsa
 **Reconocer y graficar** y después **Reconocer escritura**. Por defecto
 («La última fórmula escrita») se envía al modelo solo el grupo de trazos más
 reciente de la página, para que no mezcle fórmulas anteriores; puedes cambiar
-a «Toda la página» si lo necesitas. El resultado se muestra como vista previa
-y no se agrega solo: revisa la fórmula, corrígela en el campo de texto si
-hace falta y pulsa **Agregar a la pizarra**. Si la fórmula es válida, se
-agregan la fórmula y su gráfica automáticamente junto a la escritura sin
-modificar los trazos. Si la expresión no se puede graficar (por ejemplo, por
+a «Toda la página» si lo necesitas. En cuanto la fórmula reconocida es válida,
+se agregan solas la fórmula y su gráfica al lado de los trazos reconocidos sin
+modificar la escritura. Si el resultado no es correcto, corrígelo en el campo
+**Fórmula reconocida (puedes corregirla)** y pulsa **Agregar corrección a la
+pizarra**. Si la expresión no se puede graficar (por ejemplo, por
 usar símbolos no admitidos), se agrega solo la fórmula y el panel indica el
 motivo. Si el resultado no cabe en la
 vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:

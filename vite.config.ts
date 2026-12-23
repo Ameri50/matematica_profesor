@@ -12,7 +12,38 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webmanifest,woff2}'], maximumFileSizeToCacheInBytes: 5000000 },
+      workbox: {
+        globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,webmanifest,woff2}'],
+        // El código base queda precargado; los módulos pesados (reconocimiento, PDF, Word)
+        // se guardan en caché la primera vez que se usan para que la carga inicial sea ligera.
+        globIgnores: [
+          '**/MathPanel-*.js',
+          '**/pdf-*.js',
+          '**/pdf.worker.min-*.js',
+          '**/pdf.worker.min-*.mjs',
+          '**/jspdf.es.min-*.js',
+          '**/mammoth.browser-*.js',
+          '**/html2canvas-*.js',
+          '**/index.es-*.js',
+          '**/purify.es-*.js',
+          '**/importDocument-*.js',
+          '**/exportPdf-*.js',
+          '**/slicedToArray-*.js',
+          '**/defineProperty-*.js',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/.+\.(?:js|mjs)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mathteacher-assets',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+        ],
+        maximumFileSizeToCacheInBytes: 5000000,
+      },
       manifest: {
         name: 'MathTeacher AI – Pizarra matemática',
         short_name: 'MathTeacher',

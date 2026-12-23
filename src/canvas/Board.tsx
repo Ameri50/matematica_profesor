@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { BoardHandle, BoardImage, BoardStyle, Point, Stroke, Tool } from './types'
 import { drawStroke } from './draw'
@@ -71,13 +71,36 @@ function drawBackground(ctx: CanvasRenderingContext2D, style: BoardStyle, width:
   }
 }
 
-export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
+type LayerKey = {
+  pixelWidth: number
+  pixelHeight: number
+  ratio: number
+  offsetX: number
+  offsetY: number
+  scale: number
+  style: BoardStyle
+  strokes: Stroke[]
+  graphs: BoardImage[]
+  background?: BoardImage
+  imageVersion: number
+}
+
+function sameLayer(a: LayerKey, b: LayerKey) {
+  return a.pixelWidth === b.pixelWidth && a.pixelHeight === b.pixelHeight && a.ratio === b.ratio &&
+    a.offsetX === b.offsetX && a.offsetY === b.offsetY && a.scale === b.scale &&
+    a.style === b.style && a.strokes === b.strokes && a.graphs === b.graphs &&
+    a.background === b.background && a.imageVersion === b.imageVersion
+}
+
+export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const propsRef = useRef(props)
   const gestureRef = useRef<Gesture | null>(null)
   const offsetRef = useRef({ x: 0, y: 0 })
   const frameRef = useRef(0)
   const imagesRef = useRef(new Map<string, HTMLImageElement>())
+  const imageVersionRef = useRef(0)
+  const layerRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; key: LayerKey } | null>(null)
   const selectedGraphRef = useRef<string | null>(null)
   const suppressSelectionRef = useRef(false)
   useLayoutEffect(() => { propsRef.current = props }, [props])
@@ -90,32 +113,66 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const ratio = window.devicePixelRatio || 1
     const width = canvas.clientWidth
     const height = canvas.clientHeight
+    if (!width || !height) return
     const pixelWidth = Math.round(width * ratio)
     const pixelHeight = Math.round(height * ratio)
     if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
       canvas.width = pixelWidth
       canvas.height = pixelHeight
     }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    drawBackground(ctx, propsRef.current.style, width, height, offsetRef.current, propsRef.current.scale)
-    ctx.translate(offsetRef.current.x, offsetRef.current.y)
-    ctx.scale(propsRef.current.scale, propsRef.current.scale)
+    const p = propsRef.current
     const gesture = gestureRef.current
-    const drawImage = (image: BoardImage) => {
-      const source = imagesRef.current.get(image.src)
-      if (source?.complete && source.naturalWidth) ctx.drawImage(source, image.x, image.y, image.width, image.height)
+    const offset = offsetRef.current
+    const graphs = gesture ? gesture.currentGraphs : p.graphs
+    const strokes = gesture ? gesture.current : p.strokes
+    const key: LayerKey = {
+      pixelWidth, pixelHeight, ratio, offsetX: offset.x, offsetY: offset.y, scale: p.scale,
+      style: p.style, strokes, graphs, background: p.background, imageVersion: imageVersionRef.current,
     }
-    if (propsRef.current.background) drawImage(propsRef.current.background)
-    const graphs = gesture ? gesture.currentGraphs : propsRef.current.graphs
-    graphs.forEach(drawImage)
-    const strokes = gesture ? gesture.current : propsRef.current.strokes
-    strokes.forEach((stroke) => drawStroke(ctx, stroke))
+    let layer = layerRef.current
+    // La capa estática (fondo, cuadrícula, imágenes y trazos ya confirmados) solo se redibuja
+    // cuando cambia algo; mientras se escribe se reutiliza y encima solo se dibuja el trazo activo.
+    if (!layer || !sameLayer(layer.key, key)) {
+      if (!layer) {
+        const layerCanvas = document.createElement('canvas')
+        const layerContext = layerCanvas.getContext('2d')
+        if (!layerContext) return
+        layer = { canvas: layerCanvas, ctx: layerContext, key }
+        layerRef.current = layer
+      } else {
+        layer.key = key
+      }
+      if (layer.canvas.width !== pixelWidth || layer.canvas.height !== pixelHeight) {
+        layer.canvas.width = pixelWidth
+        layer.canvas.height = pixelHeight
+      }
+      const lctx = layer.ctx
+      lctx.setTransform(1, 0, 0, 1, 0, 0)
+      lctx.clearRect(0, 0, pixelWidth, pixelHeight)
+      lctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      drawBackground(lctx, p.style, width, height, offset, p.scale)
+      lctx.translate(offset.x, offset.y)
+      lctx.scale(p.scale, p.scale)
+      const drawImage = (image: BoardImage) => {
+        const source = imagesRef.current.get(image.src)
+        if (source?.complete && source.naturalWidth) lctx.drawImage(source, image.x, image.y, image.width, image.height)
+      }
+      if (p.background) drawImage(p.background)
+      graphs.forEach(drawImage)
+      strokes.forEach((stroke) => drawStroke(lctx, stroke))
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight)
+    ctx.drawImage(layer.canvas, 0, 0)
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.translate(offset.x, offset.y)
+    ctx.scale(p.scale, p.scale)
     if (gesture?.stroke) drawStroke(ctx, gesture.stroke)
     const selected = graphs.find((graph) => graph.id === selectedGraphRef.current)
-    if (selected && propsRef.current.tool === 'select' && !suppressSelectionRef.current) {
+    if (selected && p.tool === 'select' && !suppressSelectionRef.current) {
       ctx.strokeStyle = '#496ce9'
-      ctx.lineWidth = 2 / propsRef.current.scale
-      ctx.setLineDash([6 / propsRef.current.scale, 4 / propsRef.current.scale])
+      ctx.lineWidth = 2 / p.scale
+      ctx.setLineDash([6 / p.scale, 4 / p.scale])
       ctx.strokeRect(selected.x, selected.y, selected.width, selected.height)
       ctx.setLineDash([])
     }
@@ -143,7 +200,7 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     for (const source of required) {
       if (!imagesRef.current.has(source)) {
         const image = new Image()
-        image.onload = schedule
+        image.onload = () => { imageVersionRef.current += 1; schedule() }
         image.onerror = () => window.alert('No se pudo mostrar una imagen guardada en la pizarra.')
         image.src = source
         imagesRef.current.set(source, image)
@@ -300,4 +357,4 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
   }
 
   return <canvas ref={canvasRef} className={`board-canvas cursor-${props.tool}`} aria-label="Pizarra para escribir y dibujar" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(event) => finish(event, false)} onPointerCancel={(event) => finish(event, true)} onLostPointerCapture={(event) => finish(event, true)} />
-})
+}))

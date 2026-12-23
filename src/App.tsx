@@ -8,7 +8,8 @@ import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './
 import { loadPages, savePages } from './services/storage'
 import './App.css'
 
-const MathPanel = lazy(() => import('./components/MathPanel').then((module) => ({ default: module.MathPanel })))
+const loadMathPanel = () => import('./components/MathPanel')
+const MathPanel = lazy(() => loadMathPanel().then((module) => ({ default: module.MathPanel })))
 const makePage = (): Page => ({ id: crypto.randomUUID(), strokes: [] })
 const colors = ['#25334f', '#3b69e6', '#e75d57', '#12a886', '#e1a632']
 const boardStyles: { value: BoardStyle; label: string }[] = [
@@ -116,6 +117,17 @@ function App() {
       // El tema sigue funcionando aunque el navegador no permita guardarlo.
     }
   }, [theme])
+
+  useEffect(() => {
+    // Precarga las herramientas matemáticas cuando el navegador está libre para que el panel abra al instante.
+    const preload = () => { void loadMathPanel() }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preload, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const timer = window.setTimeout(preload, 2000)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const container = canvasContainerRef.current

@@ -43,6 +43,15 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   herramienta mano desplazan la pizarra. Depende de que el navegador identifique
   correctamente `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
+  La carga inicial es ligera: el código de reconocimiento matemático se
+  descarga en segundo plano cuando el navegador está libre y los módulos de
+  importar/exportar se descargan al usarlos por primera vez; después quedan en
+  caché para trabajar sin conexión.
+- Rendimiento: el guardado local es incremental (solo se escribe la página que
+  cambió; las páginas importadas como imagen no se reescriben al escribir
+  encima) y la pizarra mantiene una capa en caché con el fondo, la cuadrícula,
+  las imágenes y los trazos ya confirmados, de modo que escribir con el lápiz
+  solo redibuja el trazo actual.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
   ejecuta en tu computadora (por defecto solo la última fórmula escrita; la
   fórmula y su gráfica se agregan solas junto a la escritura y se pueden

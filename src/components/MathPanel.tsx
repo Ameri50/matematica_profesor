@@ -20,7 +20,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [error, setError] = useState('')
   const [latex, setLatex] = useState('')
   const [inserted, setInserted] = useState(false)
-  const [graphAdded, setGraphAdded] = useState(false)
+  const [insertNotice, setInsertNotice] = useState('')
   const [recognitionUrl, setRecognitionUrlState] = useState(() => getRecognitionUrl())
   const autoInserted = useRef(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
@@ -51,16 +51,18 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
     autoInserted.current = true
     const images: Array<{ src: string; width: number; height: number }> = [preview.image]
     try {
-      const fn = compileGraph(latex)
-      images.push({ src: createGraphImage(fn), width: 300, height: 225 })
+      const curves = compileGraph(latex)
+      images.push({ src: createGraphImage(curves), width: 300, height: 225 })
       onInsert(images)
       setInserted(true)
-      setGraphAdded(true)
+      setInsertNotice(curves.length > 1
+        ? 'Fórmula y gráfica agregadas junto a la escritura. La gráfica muestra ambos lados de la ecuación; los puntos marcan las soluciones.'
+        : 'Fórmula y gráfica agregadas junto a la escritura.')
       setError('')
-    } catch {
+    } catch (reason) {
       onInsert([preview.image])
       setInserted(true)
-      setGraphAdded(false)
+      setInsertNotice(`Fórmula agregada junto a la escritura. No se agregó la gráfica: ${reason instanceof Error ? reason.message : 'no se puede graficar esta expresión.'}`)
       setError('')
     }
   }, [current, latex, preview?.image, onInsert])
@@ -95,7 +97,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       setRecognizedStrokes(snapshot)
       setLatex(data.latex)
       setInserted(false)
-      setGraphAdded(false)
+      setInsertNotice('')
       autoInserted.current = false
     } catch (reason) {
       if (active.current) setError(reason instanceof TypeError
@@ -132,7 +134,7 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         </button>
         {latex && current && <>
           <div className="formula-preview" aria-label="Fórmula reconocida">{preview?.image ? <img src={preview.image.src} width={preview.image.width} height={preview.image.height} alt={latex} /> : <span>{preview?.error ? 'Fórmula no válida' : 'Preparando fórmula…'}</span>}</div>
-          {inserted && <p className="math-hint" role="status">{graphAdded ? 'Fórmula y gráfica agregadas junto a la escritura.' : 'Fórmula agregada junto a la escritura.'}</p>}
+          {inserted && <p className="math-hint" role="status">{insertNotice}</p>}
         </>}
       </div>
       <p className="math-hint">Se reconoce una fórmula por página; los trazos originales no se modifican. Si no es correcta, corrígela o vuelve a escribirla. El reconocimiento requiere el servidor local.</p>

@@ -37,8 +37,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
   ejecuta en tu computadora y gráfica automática de
-  `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
-  potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
+  `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
+  grafican ambos lados y se marcan las intersecciones como soluciones).
+  Admite, entre otras, operaciones, potencias, raíces, `sin`, `cos`, `tan`,
+  `exp` y `log`.
 - Inserción de fórmulas como imágenes vectoriales y gráficas como imágenes en
   la página, con selección para moverlas,
   borrador, deshacer/rehacer y guardado local. La imagen insertada muestra la
@@ -85,11 +87,12 @@ backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 
 En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
 Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
-página, pulsa **Reconocer y graficar**, después **Reconocer escritura**;
-revisa la fórmula y pulsa **Agregar fórmula junto a mi escritura**. Si quieres,
-pulsa **Agregar gráfica**. Ambos se agregan en la misma página sin alterar los
-trazos; la selección permite moverlos y el borrador eliminarlos. Si no caben
-en la vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:
+página, pulsa **Reconocer y graficar** y después **Reconocer escritura**. Si el
+reconocimiento devuelve una fórmula válida, la fórmula y su gráfica se agregan
+automáticamente junto a la escritura sin modificar los trazos. Si la expresión
+no se puede graficar (por ejemplo, por usar símbolos no admitidos), se agrega
+solo la fórmula y el panel indica el motivo. Si el resultado no cabe en la
+vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:
 para modificarla, elimina la imagen y vuelve a agregarla.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su
 interpretación sin revisarla. No está diseñado para convertir párrafos.
@@ -122,6 +125,28 @@ servidor de tu computadora, por ejemplo `https://192.168.1.19:8000`. La
 dirección se guarda en la tablet. El certificado HTTPS debe ser válido y
 confiado por la tablet; una dirección HTTP no puede usarse desde una página
 HTTPS como Vercel por las reglas de seguridad del navegador.
+
+## Reconocimiento desde la tablet sin la computadora (Hugging Face Spaces)
+
+La carpeta `deploy/huggingface` contiene un `Dockerfile` y un `README.md`
+listos para crear un Space gratuito de tipo Docker en
+[Hugging Face Spaces](https://huggingface.co/spaces) que ejecuta el servidor de
+reconocimiento con HTTPS y sin depender de tu computadora. Al compilarse
+clona el repositorio público y descarga el modelo (~441 MB); en el plan
+gratuito (2 vCPU, 16 GB de RAM) la primera petición puede tardar mientras el
+modelo se carga en memoria.
+
+1. Crea una cuenta gratuita en huggingface.co y un **New Space** con SDK
+   **Docker** (plantilla en blanco).
+2. Sube los archivos `Dockerfile` y `README.md` de `deploy/huggingface`.
+3. Espera a que el Space termine de compilar y copia su URL pública, por
+   ejemplo `https://USUARIO-NOMBRE.hf.space`.
+4. En la app (Vercel o local), abre **Reconocer y graficar**, escribe esa URL
+   en **Servidor de reconocimiento** y pulsa **Reconocer escritura**.
+
+El Space es público y no tiene autenticación: cualquiera que tenga la URL
+podría usar el modelo. Si cambias el código del backend, vuelve a compilar el
+Space (**Factory rebuild**) para que tome la nueva versión.
 
 ## Importar documentos y ampliar la pizarra
 

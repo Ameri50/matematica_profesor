@@ -1,4 +1,13 @@
-export function createGraphImage(fn: (x: number) => number): string {
+import { findIntersections, type GraphFunction } from './graph'
+
+const curveColors = ['#496ce9', '#e75d57', '#12a886', '#e1a632']
+
+function formatCoordinate(value: number): string {
+  const rounded = Math.round(value * 100) / 100
+  return String(Object.is(rounded, -0) ? 0 : rounded)
+}
+
+export function createGraphImage(curves: GraphFunction[]): string {
   const canvas = document.createElement('canvas')
   canvas.width = 800
   canvas.height = 600
@@ -36,22 +45,39 @@ export function createGraphImage(fn: (x: number) => number): string {
   }
   ctx.fillText('x', width - 15, centerY - 10)
   ctx.fillText('y', centerX + 14, 17)
-  ctx.strokeStyle = '#496ce9'
-  ctx.lineWidth = 4
-  ctx.lineJoin = 'round'
-  ctx.beginPath()
-  let previous: number | null = null
-  for (let px = 0; px <= width; px += 1) {
-    const value = fn((px - centerX) / unit)
-    const py = centerY - value * unit
-    if (!Number.isFinite(py) || Math.abs(py) > height * 4) {
-      previous = null
-      continue
+  curves.forEach((fn, index) => {
+    ctx.strokeStyle = curveColors[index % curveColors.length]
+    ctx.lineWidth = 4
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    let previous: number | null = null
+    for (let px = 0; px <= width; px += 1) {
+      const value = fn((px - centerX) / unit)
+      const py = centerY - value * unit
+      if (!Number.isFinite(py) || Math.abs(py) > height * 4) {
+        previous = null
+        continue
+      }
+      if (previous === null || Math.abs(py - previous) > height / 2) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+      previous = py
     }
-    if (previous === null || Math.abs(py - previous) > height / 2) ctx.moveTo(px, py)
-    else ctx.lineTo(px, py)
-    previous = py
+    ctx.stroke()
+  })
+  if (curves.length === 2) {
+    ctx.fillStyle = '#25334f'
+    ctx.font = 'bold 16px sans-serif'
+    ctx.textAlign = 'left'
+    for (const solution of findIntersections(curves[0], curves[1])) {
+      const value = curves[0](solution)
+      const px = centerX + solution * unit
+      const py = centerY - value * unit
+      if (!Number.isFinite(py) || py < 0 || py > height) continue
+      ctx.beginPath()
+      ctx.arc(px, py, 6, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillText(`(${formatCoordinate(solution)}, ${formatCoordinate(value)})`, Math.min(px + 9, width - 120), Math.max(py - 10, 18))
+    }
   }
-  ctx.stroke()
   return canvas.toDataURL('image/png')
 }

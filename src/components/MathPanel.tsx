@@ -19,7 +19,6 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [latex, setLatex] = useState('')
-  const [editing, setEditing] = useState(false)
   const [inserted, setInserted] = useState(false)
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
@@ -74,7 +73,6 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
       setRecognizedStrokes(snapshot)
       setLatex(data.latex)
       setInserted(false)
-      setEditing(false)
     } catch (reason) {
       if (active.current) setError(reason instanceof TypeError
         ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
@@ -102,18 +100,6 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
     }
   }
 
-  const toggleCorrection = () => {
-    if (editing && current) {
-      setEditing(false)
-      return
-    }
-    if (!current) setLatex('')
-    setRecognizedStrokes(strokes)
-    setInserted(false)
-    setError('')
-    setEditing(true)
-  }
-
   return (
     <section className="math-panel" aria-label="Reconocer escritura">
       <div className="math-panel-heading">
@@ -127,14 +113,10 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         </button>
         {latex && current && <>
           <div className="formula-preview" aria-label="Fórmula reconocida">{preview?.image ? <img src={preview.image.src} width={preview.image.width} height={preview.image.height} alt={latex} /> : <span>{preview?.error ? 'Fórmula no válida' : 'Preparando fórmula…'}</span>}</div>
-          <button className="primary-button" onClick={insertFormula} disabled={!preview?.image}>{inserted ? 'Agregar texto otra vez' : 'Agregar texto junto a mi escritura'}</button>
+          <button className="primary-button" onClick={insertFormula} disabled={!preview?.image}>{inserted ? 'Agregar fórmula otra vez' : 'Agregar fórmula junto a mi escritura'}</button>
           <button className="outline-button" onClick={insertGraph} disabled={!preview?.image}>Agregar gráfica</button>
         </>}
-        <button className="outline-button" onClick={toggleCorrection}>{editing && current ? 'Cerrar corrección' : latex && current ? 'Corregir texto' : 'Escribir con teclado (opcional)'}</button>
       </div>
-      {editing && current && <label className="formula-correction">Corrige la fórmula (texto o LaTeX)
-        <input value={latex} maxLength={300} onChange={(event) => { setLatex(event.target.value); setInserted(false); setError('') }} />
-      </label>}
       <p className="math-hint">Se reconoce una fórmula por página; los trazos originales no se modifican. Si no es correcta, corrígela o vuelve a escribirla. El reconocimiento requiere el servidor local.</p>
       {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
       {error && <p className="storage-error" role="alert">{error}</p>}

@@ -31,12 +31,12 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   reporte; borrador de trazos completos, selección y desplazamiento de trazos.
 - Deshacer/rehacer, desplazar y ampliar la vista, cuadrícula y varias páginas.
 - Guardado automático local en IndexedDB y exportación PNG de la vista visible.
-- Modo «Solo lápiz» para ignorar entradas táctiles de dibujo; la herramienta
-  mano permite desplazar con el dedo. Depende de que el navegador identifique
-  correctamente `pointerType=pen`; si no lo hace, desactiva el modo.
+- Entrada de dibujo limitada al lápiz; la herramienta mano permite desplazar
+  la pizarra con el dedo. Depende de que el navegador identifique correctamente
+  `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora, revisión o corrección opcional y gráfica de
+  ejecuta en tu computadora y gráfica de
   `y = f(x)` o una expresión de `x`. Admite, entre otras, operaciones,
   potencias, raíces, `sin`, `cos`, `tan`, `exp` y `log`.
 - Inserción de fórmulas como imágenes vectoriales y gráficas como imágenes en
@@ -86,12 +86,10 @@ backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
 Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
 página, pulsa **Reconocer y graficar**, después **Reconocer escritura**;
-revisa la fórmula y pulsa **Agregar texto junto a mi escritura**. Si quieres,
+revisa la fórmula y pulsa **Agregar fórmula junto a mi escritura**. Si quieres,
 pulsa **Agregar gráfica**. Ambos se agregan en la misma página sin alterar los
 trazos; la selección permite moverlos y el borrador eliminarlos. Si no caben
-en la vista, usa la mano o aleja la pizarra. También puedes pulsar **Corregir
-texto** o **Escribir con teclado (opcional)** para introducir una expresión
-sin usar el teclado matemático. La fórmula insertada es una imagen vectorial:
+en la vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:
 para modificarla, elimina la imagen y vuelve a agregarla.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su
 interpretación sin revisarla. No está diseñado para convertir párrafos.

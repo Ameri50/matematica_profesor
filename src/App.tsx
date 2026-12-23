@@ -30,7 +30,7 @@ function App() {
   const [tool, setTool] = useState<Tool>('pen')
   const [color, setColor] = useState(colors[0])
   const [width, setWidth] = useState(3)
-  const [penOnly, setPenOnly] = useState(false)
+  const penOnly = true
   const [lastPointer, setLastPointer] = useState('Aún no detectado')
   const [scale, setScale] = useState(1)
   const [histories, setHistories] = useState<Record<string, History>>({})
@@ -216,10 +216,10 @@ function App() {
             </div>
             <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>
-          <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><label className="check-label"><input type="checkbox" checked={penOnly} onChange={(event) => setPenOnly(event.target.checked)} /> Solo lápiz (reduce contacto de palma)</label></div>
+          <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><span>Solo lápiz para escribir</span></div>
         </section>
       </main>
-      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe con lápiz, dedo o ratón. Usa el borrador para quitar trazos completos y la flecha para moverlos. La mano desplaza la pizarra.</p><p>Activa «Solo lápiz» si tu dispositivo identifica el lápiz como tal; podrás seguir usando la mano para desplazar. La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
+      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe únicamente con el lápiz. Usa el borrador para quitar trazos completos y la herramienta de selección para moverlos. La mano desplaza la pizarra.</p><p>La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
     </div>
   )
 }

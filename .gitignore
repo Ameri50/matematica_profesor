@@ -28,3 +28,6 @@ backend/.venv/
 backend/models/
 __pycache__/
 .pytest_cache/
+
+# Certificados locales (mkcert)
+certs/

@@ -107,17 +107,27 @@ exista antes de enviarle los trazos y avisa si no está disponible.
 Para desarrollo, `npm run dev` redirige `/api` al servidor local en el puerto
 8000. `npm run preview` no inicia el servidor de reconocimiento.
 
-Para usarlo desde una tablet, la computadora debe seguir encendida y ejecutar
-el servidor en una red privada de confianza. La aplicación necesita HTTPS
-con un certificado válido y confiable para el nombre o IP utilizado en la
-tablet (por ejemplo, configurado mediante [mkcert](https://github.com/FiloSottile/mkcert)
-y su CA instalada en los dispositivos). Una vez configurados el certificado y
-la clave en la computadora, se puede iniciar Uvicorn con `--host 0.0.0.0`,
-`--ssl-certfile RUTA_CERTIFICADO` y `--ssl-keyfile RUTA_CLAVE`, y abrir
-`https://NOMBRE-O-IP:8000` desde Chrome en la tablet. No expongas este servidor
-a Internet: no incluye autenticación y otros equipos con acceso a él podrían
-usar el modelo. La conexión y el lápiz físico de la tablet todavía requieren
-pruebas reales.
+Para usarlo desde una tablet en la misma red Wi-Fi, la computadora debe seguir
+encendida. En macOS, con [mkcert](https://github.com/FiloSottile/mkcert)
+instalado (`brew install mkcert`), ejecuta desde la raíz:
+
+```sh
+scripts/serve-https.sh
+```
+
+El script genera el certificado para la IP Wi-Fi y el nombre `.local` de la
+computadora y muestra las direcciones `https://IP:8000` y
+`https://NOMBRE.local:8000`. Para que Chrome en la tablet confíe en el
+certificado, instala una sola vez la CA local: ejecuta en otra terminal
+`scripts/share-ca.sh` y abre en la tablet la dirección
+`http://IP:8089/mkcert-rootCA.crt` que muestra; luego en Android entra en
+Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado →
+Certificado de CA y elige el archivo descargado. Después abre
+`https://IP:8000` en Chrome: el campo **Servidor de reconocimiento** puede
+quedar vacío porque la aplicación se sirve desde el mismo servidor. No
+expongas este servidor a Internet: no incluye autenticación y otros equipos
+con acceso a él podrían usar el modelo. La conexión y el lápiz físico de la
+tablet todavía requieren pruebas reales.
 
 Cuando uses la versión alojada en Vercel desde la tablet, abre **Reconocer y
 graficar** y escribe en **Servidor de reconocimiento** la dirección HTTPS del
@@ -129,9 +139,12 @@ HTTPS como Vercel por las reglas de seguridad del navegador.
 ## Reconocimiento desde la tablet sin la computadora (Hugging Face Spaces)
 
 La carpeta `deploy/huggingface` contiene un `Dockerfile` y un `README.md`
-listos para crear un Space gratuito de tipo Docker en
+listos para crear un Space de tipo Docker en
 [Hugging Face Spaces](https://huggingface.co/spaces) que ejecuta el servidor de
-reconocimiento con HTTPS y sin depender de tu computadora. Al compilarse
+reconocimiento con HTTPS y sin depender de tu computadora. Nota: según la
+documentación vigente de Hugging Face, los Spaces Docker con CPU requieren
+plan PRO; las cuentas gratuitas solo pueden hospedar Spaces Gradio en
+ZeroGPU (con más de 30 días de antigüedad). Al compilarse
 clona el repositorio público y descarga el modelo (~441 MB); en el plan
 gratuito (2 vCPU, 16 GB de RAM) la primera petición puede tardar mientras el
 modelo se carga en memoria.

@@ -37,7 +37,8 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora y gráfica automática de
+  ejecuta en tu computadora (por defecto solo la última fórmula escrita, con
+  el resultado editable antes de agregarlo) y gráfica automática de
   `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
   grafican ambos lados y se marcan las intersecciones como soluciones).
   Admite, entre otras, operaciones, potencias, raíces, `sin`, `cos`, `tan`,
@@ -90,12 +91,17 @@ backend/.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
 En Windows usa las rutas equivalentes de `backend\.venv\Scripts\python.exe`.
-Abre <http://127.0.0.1:8000> en la computadora. Escribe una única fórmula por
-página, pulsa **Reconocer y graficar** y después **Reconocer escritura**. Si el
-reconocimiento devuelve una fórmula válida, la fórmula y su gráfica se agregan
-automáticamente junto a la escritura sin modificar los trazos. Si la expresión
-no se puede graficar (por ejemplo, por usar símbolos no admitidos), se agrega
-solo la fórmula y el panel indica el motivo. Si el resultado no cabe en la
+Abre <http://127.0.0.1:8000> en la computadora. Escribe una fórmula, pulsa
+**Reconocer y graficar** y después **Reconocer escritura**. Por defecto
+(«La última fórmula escrita») se envía al modelo solo el grupo de trazos más
+reciente de la página, para que no mezcle fórmulas anteriores; puedes cambiar
+a «Toda la página» si lo necesitas. El resultado se muestra como vista previa
+y no se agrega solo: revisa la fórmula, corrígela en el campo de texto si
+hace falta y pulsa **Agregar a la pizarra**. Si la fórmula es válida, se
+agregan la fórmula y su gráfica automáticamente junto a la escritura sin
+modificar los trazos. Si la expresión no se puede graficar (por ejemplo, por
+usar símbolos no admitidos), se agrega solo la fórmula y el panel indica el
+motivo. Si el resultado no cabe en la
 vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:
 para modificarla, elimina la imagen y vuelve a agregarla.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su

@@ -63,6 +63,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   reconocen ni resuelven automáticamente los ejercicios del documento.
 - Vista ampliada y fondos de puntos, cuadrícula, rayas, blanco o papel crema,
   guardados por página.
+- Interfaz ordenada con modo claro y oscuro: el botón de luna o sol de la barra
+  superior cambia el tema y la elección se recuerda en el dispositivo. La
+  superficie de la pizarra (y las páginas importadas) se mantiene clara para que
+  la escritura siga siendo legible.
 
 Los datos solo se guardan en el navegador y pueden perderse al limpiar los datos
 del sitio, usar modo privado o agotar el almacenamiento. La exportación PNG

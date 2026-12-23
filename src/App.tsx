@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
-  Hand, Maximize2, Minimize2, Minus, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Trash2, Undo2,
+  Hand, Maximize2, Minimize2, Minus, Moon, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Sun, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
@@ -19,10 +19,13 @@ const boardStyles: { value: BoardStyle; label: string }[] = [
 
 type Content = { strokes: Stroke[]; graphs: BoardImage[] }
 type History = { past: Content[]; future: Content[] }
+type Theme = 'light' | 'dark'
+const THEME_KEY = 'mathteacher-theme'
 const emptyHistory = (): History => ({ past: [], future: [] })
 const contentOf = (page: Page): Content => ({ strokes: page.strokes, graphs: page.graphs ?? [] })
 const fitBackgroundScale = (container: HTMLElement, background: BoardImage) =>
   Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width))
+const readTheme = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
 
 function App() {
   const [pages, setPages] = useState<Page[]>([])
@@ -48,6 +51,7 @@ function App() {
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [theme, setTheme] = useState<Theme>(readTheme)
   const renameCancelled = useRef(false)
   const boardRef = useRef<BoardHandle>(null)
   const canvasContainerRef = useRef<HTMLDivElement>(null)
@@ -102,6 +106,16 @@ function App() {
   }, [pageId, page?.background])
 
   useEffect(() => { scaleRef.current = scale }, [scale])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#141d30' : '#496ce9')
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // El tema sigue funcionando aunque el navegador no permita guardarlo.
+    }
+  }, [theme])
 
   useEffect(() => {
     const container = canvasContainerRef.current
@@ -261,7 +275,7 @@ function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-icon">M<span>∑</span></div><div><strong>MathTeacher <em>AI</em></strong><small>Tu espacio para enseñar</small></div></div>
         <div className="document-title"><span>MI PIZARRA</span><strong>Clase de matemáticas</strong></div>
-        <div className="top-actions"><span className="save-status"><i />{saveState}</span><button className="icon-btn" onClick={() => setHelp(true)} aria-label="Ayuda"><CircleHelp size={20} /></button></div>
+        <div className="top-actions"><span className="save-status"><i />{saveState}</span><span className="topbar-divider" aria-hidden="true" /><button className="icon-btn" aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button><button className="icon-btn" onClick={() => setHelp(true)} aria-label="Ayuda" title="Ayuda"><CircleHelp size={20} /></button></div>
       </header>
 
       <main className="workspace">
@@ -313,11 +327,18 @@ function App() {
             </div>
             <div className="header-buttons">
               <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
-              <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
-              <button className="outline-button" aria-label="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={17} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
-              <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={toggleExpanded}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
-              <button className="outline-button" aria-label="Exportar PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={17} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
-              <button className="outline-button" aria-label="Exportar PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /> <span>Exportar PNG</span></button><button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" onClick={removePage}><Trash2 size={18} /></button>
+              <span className="header-divider" aria-hidden="true" />
+              <div className="header-group">
+                <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
+                <button className="outline-button" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={17} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
+                <button className="outline-button" aria-label="Exportar PDF" title="Exportar todas las páginas en PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={17} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
+                <button className="outline-button" aria-label="Exportar PNG" title="Exportar la vista actual en PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={17} /><span>Exportar PNG</span></button>
+              </div>
+              <span className="header-divider" aria-hidden="true" />
+              <div className="header-group">
+                <button className="outline-button" aria-label={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} title={expanded ? 'Reducir pizarra' : 'Agrandar pizarra'} onClick={toggleExpanded}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}<span>{expanded ? 'Reducir' : 'Agrandar'}</span></button>
+                <button className="icon-btn danger" disabled={!page} aria-label="Eliminar página" title="Eliminar página" onClick={removePage}><Trash2 size={18} /></button>
+              </div>
             </div>
           </div>
           {saveState.startsWith('No se pudo') && <p className="storage-error" role="alert">{saveState}</p>}
@@ -358,7 +379,7 @@ function App() {
           <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><span>Lápiz escribe · dedo desplaza la pizarra</span></div>
         </section>
       </main>
-      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe únicamente con el lápiz. Usa el borrador para quitar trazos completos y la herramienta de selección para moverlos. La mano o el dedo desplazan la pizarra; en páginas importadas (PDF o Word) la página se ajusta al ancho y se recorre deslizando el dedo.</p><p>La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
+      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe únicamente con el lápiz. Usa el borrador para quitar trazos completos y la herramienta de selección para moverlos. La mano o el dedo desplazan la pizarra; en páginas importadas (PDF o Word) la página se ajusta al ancho y se recorre deslizando el dedo.</p><p>La presión solo se usa cuando el dispositivo la proporciona. El botón de luna o sol en la barra superior cambia entre modo claro y oscuro.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
     </div>
   )
 }

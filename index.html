@@ -7,6 +7,17 @@
     <meta name="theme-color" content="#496ce9" />
     <meta name="description" content="Pizarra digital para enseñar matemáticas." />
     <title>MathTeacher AI | Pizarra matemática</title>
+    <script>
+      (function () {
+        var theme = 'light'
+        try {
+          var saved = localStorage.getItem('mathteacher-theme')
+          if (saved === 'light' || saved === 'dark') theme = saved
+          else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark'
+        } catch (error) { /* almacenamiento no disponible */ }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -228,19 +228,21 @@ export const Board = forwardRef<BoardHandle, Props>(function Board(props, ref) {
     const { tool, penOnly, strokes, graphs, color, width, scale, onPointerInfo } = propsRef.current
     const kind = event.pointerType === 'pen' ? 'Lápiz' : event.pointerType === 'touch' ? 'Dedo' : 'Ratón'
     onPointerInfo(`${kind}${event.pointerType === 'pen' && event.pressure > 0 && event.pressure !== 0.5 ? ' · presión detectada' : ''}`)
-    if (penOnly && event.pointerType !== 'pen' && tool !== 'pan') return
+    const fingerPan = penOnly && event.pointerType === 'touch' && tool !== 'pan'
+    if (penOnly && event.pointerType !== 'pen' && tool !== 'pan' && !fingerPan) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     const point = pointFor(event)
-    const gesture: Gesture = { id: event.pointerId, mode: tool, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
+    const mode: Tool = fingerPan ? 'pan' : tool
+    const gesture: Gesture = { id: event.pointerId, mode, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
     const graphAtPoint = [...graphs].reverse().find((graph) => point.x >= graph.x && point.x <= graph.x + graph.width && point.y >= graph.y && point.y <= graph.y + graph.height)
     selectedGraphRef.current = null
-    if (tool === 'pen') gesture.stroke = { id: crypto.randomUUID(), color, width, points: [point] }
-    if (tool === 'eraser') {
+    if (mode === 'pen') gesture.stroke = { id: crypto.randomUUID(), color, width, points: [point] }
+    if (mode === 'eraser') {
       gesture.current = strokes.filter((stroke) => !hit(stroke, point, 12 / scale))
       if (gesture.current.length === strokes.length && graphAtPoint) gesture.currentGraphs = graphs.filter((graph) => graph.id !== graphAtPoint.id)
     }
-    if (tool === 'select') {
+    if (mode === 'select') {
       gesture.selectedId = [...strokes].reverse().find((stroke) => hit(stroke, point, 12 / scale))?.id
       if (!gesture.selectedId && graphAtPoint) {
         gesture.selectedGraphId = graphAtPoint.id

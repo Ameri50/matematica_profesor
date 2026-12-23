@@ -21,6 +21,8 @@ type Content = { strokes: Stroke[]; graphs: BoardImage[] }
 type History = { past: Content[]; future: Content[] }
 const emptyHistory = (): History => ({ past: [], future: [] })
 const contentOf = (page: Page): Content => ({ strokes: page.strokes, graphs: page.graphs ?? [] })
+const fitBackgroundScale = (container: HTMLElement, background: BoardImage) =>
+  Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width))
 
 function App() {
   const [pages, setPages] = useState<Page[]>([])
@@ -85,7 +87,7 @@ function App() {
     const background = page?.background
     const container = canvasContainerRef.current
     if (background && container) {
-      const next = Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height))
+      const next = fitBackgroundScale(container, background)
       fittedScaleRef.current = next
       setScale(next)
     } else {
@@ -103,7 +105,7 @@ function App() {
     if (!container || !background) return
     const observer = new ResizeObserver(() => {
       if (fittedScaleRef.current === null || scaleRef.current !== fittedScaleRef.current) return
-      const next = Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width, (container.clientHeight - 20) / background.height))
+      const next = fitBackgroundScale(container, background)
       fittedScaleRef.current = next
       setScale(next)
     })
@@ -167,9 +169,10 @@ function App() {
     setImporting(true)
     try {
       const { importDocument } = await import('./services/importDocument')
-      const imported = await importDocument(file)
+      const imported = await importDocument(file, (done, total) => setImportNotice(`Importando página ${done} de ${total}…`))
       setPages((items) => [...items, ...imported])
       setPageId(imported[0].id)
+      setImportNotice('')
       if (/\.docx$/i.test(file.name)) setImportNotice('Word se convierte a páginas de imagen: el diseño y algunas fórmulas u objetos pueden cambiar o no aparecer. Comprueba el documento original.')
       setShowMath(false)
     } catch (reason) {
@@ -274,7 +277,7 @@ function App() {
               {!loaded && <div className="loading-board">{saveState}</div>}
               {page && !page.background && !page.strokes.length && !page.graphs?.length && <div className="canvas-hint">✦ &nbsp; Tu próxima gran idea comienza aquí</div>}
               <div className="canvas-controls">
-                <button aria-label="Alejar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10)) }}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10)) }}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { fittedScaleRef.current = null; setScale(1); boardRef.current?.resetView() }}><RotateCcw size={15} /></button>
+                <button aria-label="Alejar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10)) }}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10)) }}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { boardRef.current?.resetView(); const background = page?.background; const container = canvasContainerRef.current; if (background && container) { const next = fitBackgroundScale(container, background); fittedScaleRef.current = next; setScale(next) } else { fittedScaleRef.current = null; setScale(1) } }}><RotateCcw size={15} /></button>
               </div>
               {expanded && <div className="expanded-float">
                 <button className={`float-btn ${showMath ? 'active' : ''}`} aria-pressed={showMath} onClick={() => setShowMath((open) => !open)}><Sparkles size={15} /><span>Reconocer</span></button>
@@ -283,10 +286,10 @@ function App() {
             </div>
             <div className="board-footer"><div className="page-nav"><button aria-label="Página anterior" disabled={pageIndex <= 0} onClick={() => setPageId(pages[pageIndex - 1].id)}><ChevronLeft size={17} /></button><span>Página {pageIndex + 1} de {pages.length}</span><button aria-label="Página siguiente" disabled={pageIndex >= pages.length - 1} onClick={() => setPageId(pages[pageIndex + 1].id)}><ChevronRight size={17} /></button><button className="add-page" onClick={addPage} disabled={!loaded}><Plus size={15} /> Añadir página</button></div><label className="board-style-label">Estilo de pizarra <select aria-label="Estilo de pizarra" value={page?.style ?? 'dots'} disabled={!page} onChange={(event) => { const style = boardStyles.find((item) => item.value === event.target.value)?.value; if (style) setPages((items) => items.map((item) => item.id === pageId ? { ...item, style } : item)) }}>{boardStyles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
           </div>
-          <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><span>Solo lápiz para escribir</span></div>
+          <div className="device-bar"><span><span className="status-dot" /> Entrada: {lastPointer}</span><span>Lápiz escribe · dedo desplaza la pizarra</span></div>
         </section>
       </main>
-      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe únicamente con el lápiz. Usa el borrador para quitar trazos completos y la herramienta de selección para moverlos. La mano desplaza la pizarra.</p><p>La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
+      {help && <div className="dialog-backdrop" onClick={() => setHelp(false)}><div className="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}><h2 id="help-title">Cómo usar la pizarra</h2><p>Escribe únicamente con el lápiz. Usa el borrador para quitar trazos completos y la herramienta de selección para moverlos. La mano o el dedo desplazan la pizarra; en páginas importadas (PDF o Word) la página se ajusta al ancho y se recorre deslizando el dedo.</p><p>La presión solo se usa cuando el dispositivo la proporciona.</p><p>Las páginas se guardan en este navegador. Borrar los datos del navegador también puede eliminarlas. Exporta una copia PNG cuando la necesites.</p><button className="primary-button" onClick={() => setHelp(false)}>Entendido</button></div></div>}
     </div>
   )
 }

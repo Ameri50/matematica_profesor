@@ -32,9 +32,9 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
 - Deshacer/rehacer, desplazar y ampliar la vista, cuadrícula y varias páginas.
 - Guardado automático local en IndexedDB, exportación PNG de la vista visible y
   exportación a PDF con todas las páginas (cada página con todo su contenido).
-- Entrada de dibujo limitada al lápiz; la herramienta mano permite desplazar
-  la pizarra con el dedo. Depende de que el navegador identifique correctamente
-  `pointerType=pen`.
+- Entrada de dibujo limitada al lápiz; el dedo (con cualquier herramienta) y la
+  herramienta mano desplazan la pizarra. Depende de que el navegador identifique
+  correctamente `pointerType=pen`.
 - PWA y caché de la aplicación para trabajar sin conexión tras la primera carga.
 - Reconocimiento de una fórmula manuscrita por página con un modelo que se
   ejecuta en tu computadora (por defecto solo la última fórmula escrita, con
@@ -49,9 +49,10 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   vista inicial; para modificar la función hay que generar otra gráfica.
 - Importación local de PDF y Word `.docx` para escribir encima; cada página
   importada se añade a la pizarra como fondo. Las páginas de PDF se guardan
-  como imagen PNG de alta resolución (hasta 1600 px de ancho) y la vista se
-  ajusta para mostrar la página completa; son imágenes, no documentos
-  editables. La resolución es manual: no se
+  como imagen PNG de alta resolución (1600 px de ancho) y la vista ajusta la
+  página al ancho de la pizarra para leerla bien; desliza el dedo (o usa la
+  herramienta mano) para recorrer el resto de la página. Son imágenes, no
+  documentos editables. La resolución es manual: no se
   reconocen ni resuelven automáticamente los ejercicios del documento.
 - Vista ampliada y fondos de puntos, cuadrícula, rayas, blanco o papel crema,
   guardados por página.
@@ -182,11 +183,17 @@ Space (**Factory rebuild**) para que tome la nueva versión.
 
 ## Importar documentos y ampliar la pizarra
 
-Pulsa **Importar PDF o Word** y elige un PDF o archivo `.docx` de hasta 15 MB
-y 20 páginas. No se admiten archivos `.doc`. El procesamiento se hace en el
+Pulsa **Importar PDF o Word** y elige un PDF (hasta 40 MB y 60 páginas) o un
+archivo `.docx` (hasta 40 MB y unas 30 páginas). No se admiten archivos `.doc`.
+El procesamiento se hace en el
 navegador; los documentos importados y las anotaciones se guardan en este
 dispositivo. La importación puede consumir espacio de almacenamiento, y si
 se agota se muestra un error. Los PDF protegidos o dañados pueden no abrirse.
+Todas las páginas del documento se añaden como páginas nuevas de la pizarra,
+cada una ajustada al ancho de la pizarra; desliza el dedo sobre la página para
+recorrerla, usa los botones de zoom (− / +) para acercarla o alejarla y el
+lápiz para escribir encima. El botón de restablecer vista vuelve a ajustar la
+página al ancho.
 
 Word se convierte a una representación simplificada: el diseño, los saltos de
 página, fórmulas de Word y otros objetos pueden cambiar o perderse. Comprueba

@@ -52,10 +52,13 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   encima) y la pizarra mantiene una capa en caché con el fondo, la cuadrícula,
   las imágenes y los trazos ya confirmados, de modo que escribir con el lápiz
   solo redibuja el trazo actual.
-- Reconocimiento de una fórmula manuscrita por página con un modelo que se
-  ejecuta en tu computadora (por defecto solo la última fórmula escrita; la
-  fórmula y su gráfica se agregan solas junto a la escritura y se pueden
-  corregir) y gráfica automática de
+- Reconocimiento de una fórmula manuscrita por página con tu propia clave de
+  Google Gemini (gratuita y guardada solo en tu dispositivo; la escritura se
+  envía directamente a Google Gemini con tu clave, sin servidores intermedios)
+  o con un modelo que se ejecuta en tu computadora si abres la pizarra desde
+  ella (por defecto solo la última fórmula escrita; la fórmula y su gráfica se
+  agregan solas junto a la escritura y se pueden corregir) y gráfica
+  automática de
   `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
   grafican ambos lados y se marcan las intersecciones como soluciones).
   También grafica ecuaciones con `x` e `y` como `x + y = 0` o `x² + y² = 4`.
@@ -97,7 +100,29 @@ sincronización ni copia de seguridad automática.
 5. Repetir en horizontal y vertical. Esta prueba aún no se ha realizado en
    hardware físico; los eventos simulados no prueban la latencia ni la presión.
 
-## Reconocimiento privado en tu computadora
+## Reconocimiento de escritura
+
+La pizarra, el editor y la gráfica funcionan sin conexión una vez cargada e
+instalada la aplicación. El reconocimiento de escritura funciona de dos
+maneras.
+
+### Clave personal de Gemini (recomendado, sin instalar nada)
+
+Abre la aplicación en cualquier dispositivo (por ejemplo
+<https://matematica-profesor.vercel.app> o la dirección `https://IP:8000` de tu
+computadora), pulsa **Reconocer y graficar** y pega tu clave personal de
+Google AI Studio en **Clave personal de Gemini**. Cada persona usa su propia
+clave, que es gratuita en <https://aistudio.google.com/apikey>. La clave se
+guarda solo en el navegador de ese dispositivo y la imagen de la fórmula se
+envía directamente a Google Gemini con esa clave; no pasa por ningún servidor
+de la aplicación. Si la clave no es válida o se agotó la cuota, el panel lo
+indica. El resultado se revisa y corrige igual que con el modelo local.
+
+### Servidor local en tu computadora (privado, sin enviar nada a Internet)
+
+Si prefieres que el reconocimiento no salga de tu equipo, ejecuta el servidor
+local y abre la aplicación desde él: el panel detecta el servidor y usa el
+modelo UniMERNet automáticamente, sin pedir clave.
 
 Se requiere Python 3.10 o 3.11. El modelo UniMERNet Tiny y su código tienen
 licencia Apache 2.0 y no requieren una API de pago. La primera instalación
@@ -132,21 +157,16 @@ motivo. Si el resultado no cabe en la
 vista, usa la mano o aleja la pizarra. La fórmula insertada es una imagen vectorial:
 para modificarla, elimina la imagen y vuelve a agregarla.
 El modelo puede equivocarse y no indica confianza; no se debe aceptar su
-interpretación sin revisarla. No está diseñado para convertir párrafos.
-
-El servidor y el modelo deben estar disponibles para reconocer escritura; la
-pizarra, el editor y la gráfica funcionan localmente sin conexión una vez
-cargada e instalada la aplicación. Ejecuta las pruebas de la API con
+interpretación sin revisarla. No está diseñado para convertir párrafos. Ejecuta
+las pruebas de la API con
 `backend/.venv/bin/python -m unittest backend.test_app`.
-El sitio estático de Vercel no incluye este servidor Python; ábrela desde el
-servidor local para reconocer escritura. La aplicación comprueba que el servicio
-exista antes de enviarle los trazos y avisa si no está disponible.
 Para desarrollo, `npm run dev` redirige `/api` al servidor local en el puerto
 8000. `npm run preview` no inicia el servidor de reconocimiento.
 
-Para usarlo desde una tablet en la misma red Wi-Fi, la computadora debe seguir
-encendida. En macOS, con [mkcert](https://github.com/FiloSottile/mkcert)
-instalado (`brew install mkcert`), ejecuta un solo comando desde la raíz:
+Para usarlo desde una tablet en la misma red Wi-Fi, con reconocimiento local y
+sin enviar nada a Internet, la computadora debe seguir encendida. En macOS, con
+[mkcert](https://github.com/FiloSottile/mkcert) instalado (`brew install mkcert`),
+ejecuta un solo comando desde la raíz:
 
 ```sh
 scripts/serve-https.sh
@@ -165,52 +185,26 @@ CA local: con el servidor encendido abre en la tablet la dirección
 `http://IP:8089/mkcert-rootCA.crt` que muestra el script; luego en Android entra en
 Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado →
 Certificado de CA y elige el archivo descargado. Después abre
-`https://IP:8000` en Chrome: el campo **Servidor de reconocimiento** no
-aparece porque la aplicación se sirve desde el mismo servidor. En la tablet
-abre siempre esa dirección `https://IP:8000` directamente en Chrome (y
-opcionalmente «Añadir a pantalla de inicio»): así el reconocimiento se
-conecta solo. La versión de Vercel no debe usarse para reconocer desde la
-tablet, porque Chrome puede bloquear que una página pública llame a una
-dirección de la red local. No expongas este servidor a Internet: no incluye
-autenticación y otros equipos con acceso a él podrían usar el modelo. La conexión y el lápiz físico de la
-tablet todavía requieren pruebas reales.
+`https://IP:8000` en Chrome: el panel usa el modelo local automáticamente y no
+pide clave. En la tablet abre siempre esa dirección `https://IP:8000`
+directamente en Chrome (y opcionalmente «Añadir a pantalla de inicio»). No
+expongas este servidor a Internet: no incluye autenticación y otros equipos con
+acceso a él podrían usar el modelo. Si solo quieres reconocer desde la tablet
+sin encender la computadora, usa la versión de Vercel con tu clave personal de
+Gemini. La conexión y el lápiz físico de la tablet todavía requieren pruebas
+reales.
 
-Cuando uses la versión alojada en Vercel desde la tablet, abre **Reconocer y
-graficar** y escribe en **Servidor de reconocimiento** la dirección HTTPS del
-servidor de tu computadora, por ejemplo `https://192.168.1.19:8000`. La
-dirección se guarda en la tablet. El certificado HTTPS debe ser válido y
-confiado por la tablet; una dirección HTTP no puede usarse desde una página
-HTTPS como Vercel por las reglas de seguridad del navegador. Si el navegador
-bloquea la conexión (Chrome puede impedir que una página pública hable con la
-red local), acepta el permiso de red local del navegador (icono junto a la
-dirección → Permisos → Red local → Permitir) o abre directamente
-`https://IP:8000` en Chrome: ahí el campo del servidor además desaparece y la
-conexión es automática.
+## Hugging Face Spaces (no usado por la app)
 
-## Reconocimiento desde la tablet sin la computadora (Hugging Face Spaces)
-
-La carpeta `deploy/huggingface` contiene un `Dockerfile` y un `README.md`
-listos para crear un Space de tipo Docker en
-[Hugging Face Spaces](https://huggingface.co/spaces) que ejecuta el servidor de
-reconocimiento con HTTPS y sin depender de tu computadora. Nota: según la
-documentación vigente de Hugging Face, los Spaces Docker con CPU requieren
-plan PRO; las cuentas gratuitas solo pueden hospedar Spaces Gradio en
-ZeroGPU (con más de 30 días de antigüedad). Al compilarse
-clona el repositorio público y descarga el modelo (~441 MB); en el plan
-gratuito (2 vCPU, 16 GB de RAM) la primera petición puede tardar mientras el
-modelo se carga en memoria.
-
-1. Crea una cuenta gratuita en huggingface.co y un **New Space** con SDK
-   **Docker** (plantilla en blanco).
-2. Sube los archivos `Dockerfile` y `README.md` de `deploy/huggingface`.
-3. Espera a que el Space termine de compilar y copia su URL pública, por
-   ejemplo `https://USUARIO-NOMBRE.hf.space`.
-4. En la app (Vercel o local), abre **Reconocer y graficar**, escribe esa URL
-   en **Servidor de reconocimiento** y pulsa **Reconocer escritura**.
-
-El Space es público y no tiene autenticación: cualquiera que tenga la URL
-podría usar el modelo. Si cambias el código del backend, vuelve a compilar el
-Space (**Factory rebuild**) para que tome la nueva versión.
+La carpeta `deploy/huggingface` conserva un `Dockerfile` y un `README.md` para
+crear un Space de tipo Docker que ejecuta el servidor de reconocimiento con
+HTTPS. La aplicación ya no tiene campo para configurar un servidor remoto: el
+reconocimiento sin la computadora se hace con la clave personal de Gemini
+(arriba y abajo). Según la documentación vigente de Hugging Face, los Spaces
+Docker con CPU requieren plan PRO; las cuentas gratuitas solo pueden hospedar
+Spaces Gradio en ZeroGPU (con más de 30 días de antigüedad). El Space es
+público y no tiene autenticación. Si cambias el código del backend, vuelve a
+compilar el Space (**Factory rebuild**) para que tome la nueva versión.
 
 ## Importar documentos y ampliar la pizarra
 

@@ -472,15 +472,8 @@ h1 span { color: #e8b44f; font-size: 18px; }
   color: var(--text);
   background: var(--surface);
 }
-.link-button {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
+.gemini-key-hint { flex-basis: 100%; margin: 0; }
+.gemini-key-hint a { color: var(--primary); font-weight: 600; }
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

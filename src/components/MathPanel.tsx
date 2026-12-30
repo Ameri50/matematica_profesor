@@ -6,7 +6,7 @@ import type { Stroke } from '../canvas/types'
 import { createFormulaImage } from '../math/formulaImage'
 import { compileGraphModel } from '../math/graph'
 import { createGraphImage } from '../math/graphImage'
-import { getRecognitionUrl, hasSameOriginRecognition, recognitionRequestUrl, requireLocalRecognition, setRecognitionUrl } from '../services/recognition'
+import { forgetLegacyRecognitionUrl, getGeminiKey, hasSameOriginRecognition, recognizeWithGemini, setGeminiKey } from '../services/recognition'
 
 type Props = {
   strokes: Stroke[]
@@ -24,10 +24,8 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   const [insertedLatex, setInsertedLatex] = useState<string | null>(null)
   const [insertNotice, setInsertNotice] = useState('')
   const [scope, setScope] = useState<'latest' | 'page'>('latest')
-  const [recognitionUrl, setRecognitionUrlState] = useState(() => getRecognitionUrl())
-  const [sameOriginServer, setSameOriginServer] = useState(false)
-  const [editingServer, setEditingServer] = useState(false)
-  const [connectFailed, setConnectFailed] = useState(false)
+  const [sameOriginServer, setSameOriginServer] = useState<boolean | null>(null)
+  const [geminiKey, setGeminiKeyState] = useState(() => getGeminiKey())
   const [recognizedStrokes, setRecognizedStrokes] = useState<Stroke[] | null>(null)
   const [recognizedAnchor, setRecognizedAnchor] = useState<Stroke[]>([])
   const [rendered, setRendered] = useState<{ latex: string; image?: { src: string; width: number; height: number }; error?: string } | null>(null)
@@ -40,14 +38,10 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
   }, [])
 
   useEffect(() => {
+    forgetLegacyRecognitionUrl()
     let mounted = true
     hasSameOriginRecognition().then((ok) => {
-      if (!mounted || !ok) return
-      setSameOriginServer(true)
-      if (getRecognitionUrl()) {
-        setRecognitionUrl('')
-        setRecognitionUrlState('')
-      }
+      if (mounted) setSameOriginServer(ok)
     })
     return () => { mounted = false }
   }, [])
@@ -96,44 +90,47 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
 
   const recognize = async () => {
     setError('')
-    setConnectFailed(false)
     setLoading(true)
     const snapshot = strokes
     try {
-      await requireLocalRecognition()
-      if (!active.current) return
-      if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
+      const local = sameOriginServer ?? await hasSameOriginRecognition()
+      if (sameOriginServer === null) setSameOriginServer(local)
       const target = scope === 'page' ? snapshot : latestFormulaStrokes(snapshot)
       const image = await createRecognitionImage(target)
       if (!active.current) return
       if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
-      const response = await fetch(recognitionRequestUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'image/png', 'X-Mathteacher-Request': '1' },
-        body: image,
-      })
-      const data: unknown = await response.json().catch(() => null)
-      if (!response.ok) {
-        const detail = data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string'
-          ? data.detail : 'El servidor de reconocimiento no está disponible. Abre la aplicación desde el servidor local configurado en el README.'
-        throw new Error(detail)
-      }
-      if (!data || typeof data !== 'object' || !('latex' in data) || typeof data.latex !== 'string' || !data.latex.trim() || data.latex.length > 300) {
-        throw new Error('El reconocimiento no devolvió una fórmula válida.')
+      let recognized: string
+      if (local) {
+        const response = await fetch('/api/recognize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'image/png', 'X-Mathteacher-Request': '1' },
+          body: image,
+        })
+        const data: unknown = await response.json().catch(() => null)
+        if (!response.ok) {
+          const detail = data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string'
+            ? data.detail : 'El servidor local de reconocimiento no está disponible.'
+          throw new Error(detail)
+        }
+        if (!data || typeof data !== 'object' || !('latex' in data) || typeof data.latex !== 'string' || !data.latex.trim() || data.latex.length > 300) {
+          throw new Error('El reconocimiento no devolvió una fórmula válida.')
+        }
+        recognized = data.latex
+      } else {
+        recognized = await recognizeWithGemini(image, geminiKey)
       }
       if (!active.current) return
       if (currentStrokes.current !== snapshot) throw new Error('La pizarra cambió durante el reconocimiento. Vuelve a intentarlo.')
       setRecognizedStrokes(snapshot)
       setRecognizedAnchor(target)
-      setLatex(data.latex)
+      setLatex(recognized)
       setInsertedLatex(null)
       setInsertNotice('')
       autoInserted.current = false
     } catch (reason) {
       if (active.current) {
-        if (reason instanceof TypeError) setConnectFailed(true)
         setError(reason instanceof TypeError
-          ? 'No se pudo conectar al servidor local de reconocimiento. Inícialo siguiendo el README.'
+          ? 'No se pudo conectar con el servicio de reconocimiento. Revisa tu conexión e inténtalo de nuevo.'
           : reason instanceof Error ? reason.message : 'Error inesperado durante el reconocimiento.')
       }
     } finally {
@@ -148,27 +145,30 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
         <button className="icon-btn" aria-label="Cerrar herramientas de reconocimiento" onClick={onClose}><X size={20} /></button>
       </div>
       <div className="math-actions">
-        {sameOriginServer
-          ? <p className="math-hint" role="status">Conectado al servidor de reconocimiento de este equipo.</p>
-          : recognitionUrl && !editingServer
-            ? <p className="math-hint" role="status">
-              Servidor: <strong>{recognitionUrl}</strong>{' '}
-              <button type="button" className="link-button" onClick={() => setEditingServer(true)}>Cambiar</button>
-            </p>
-            : (!getRecognitionUrl() || window.location.protocol === 'https:' || editingServer) && <label className="formula-correction">
-              Servidor de reconocimiento
+        {sameOriginServer === true
+          ? <p className="math-hint" role="status">Reconocimiento privado en este equipo (servidor local conectado).</p>
+          : sameOriginServer === false && <>
+            <label className="formula-correction">
+              Clave personal de Gemini (se guarda solo en este dispositivo)
               <input
-                value={recognitionUrl}
-                placeholder="https://IP-DE-LA-COMPUTADORA:8000"
+                type="password"
+                value={geminiKey}
+                placeholder="Pega aquí tu clave de Google AI Studio"
                 maxLength={300}
-                onChange={(event) => {
-                  const value = event.target.value
-                  setRecognitionUrlState(value)
-                  setRecognitionUrl(value)
-                }}
-                onBlur={() => setEditingServer(false)}
+                autoComplete="off"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                aria-label="Clave personal de Gemini"
+                onChange={(event) => setGeminiKeyState(setGeminiKey(event.target.value))}
               />
-            </label>}
+            </label>
+            <p className="math-hint gemini-key-hint">
+              Cada persona usa su propia clave, gratis en{' '}
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>.
+              Al reconocer, la imagen de tu fórmula se envía directamente a Google Gemini con tu clave; no pasa por otro servidor.
+            </p>
+          </>}
         <label className="formula-correction">
           ¿Qué reconocer?
           <select aria-label="Qué reconocer" value={scope} onChange={(event) => setScope(event.target.value === 'page' ? 'page' : 'latest')}>
@@ -199,23 +199,9 @@ export function MathPanel({ strokes, onClose, onInsert }: Props) {
           {insertedLatex === latex && insertNotice && <p className="math-hint" role="status">{insertNotice}</p>}
         </>}
       </div>
-      <p className="math-hint">Si eliges «La última fórmula escrita» se reconoce solo el grupo de trazos más reciente, para no mezclar fórmulas anteriores. La fórmula y la gráfica (si se puede graficar) se agregan automáticamente al lado de los trazos reconocidos; si algo no está bien, corrige el texto y pulsa «Agregar corrección a la pizarra». Los trazos originales no se modifican. El reconocimiento requiere el servidor local.</p>
+      <p className="math-hint">Si eliges «La última fórmula escrita» se reconoce solo el grupo de trazos más reciente, para no mezclar fórmulas anteriores. La fórmula y la gráfica (si se puede graficar) se agregan automáticamente al lado de los trazos reconocidos; si algo no está bien, corrige el texto y pulsa «Agregar corrección a la pizarra». Los trazos originales no se modifican. El reconocimiento usa tu clave personal de Gemini (o el modelo local si abres la pizarra desde tu computadora).</p>
       {preview?.error && current && <p className="storage-error" role="alert">{preview.error}</p>}
       {error && <p className="storage-error" role="alert">{error}</p>}
-      {connectFailed && getRecognitionUrl() && (
-        <div className="math-hint" role="status">
-          <p>
-            Si abriste la app desde Vercel, acepta el permiso de red local de Chrome:
-            toca el icono a la izquierda de la dirección → Permisos → Red local →
-            Permitir, y vuelve a intentar.
-          </p>
-          <p>
-            En la tablet también puedes abrir la pizarra directamente en{' '}
-            <a href={getRecognitionUrl()}>{getRecognitionUrl()}</a>{' '}
-            desde Chrome; ahí se conecta sola.
-          </p>
-        </div>
-      )}
     </section>
   )
 }

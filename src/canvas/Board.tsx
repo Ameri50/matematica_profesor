@@ -4,6 +4,7 @@ import type { BoardHandle, BoardImage, BoardStyle, Point, Stroke, Tool } from '.
 import { drawStroke } from './draw'
 import { placeBesideStrokes } from './placement'
 import { clampCrop, cutExercise } from './cropExercise'
+import { resizeFromCorner } from './graphTransform'
 
 type Props = {
   strokes: Stroke[]
@@ -16,6 +17,7 @@ type Props = {
   style: BoardStyle
   penOnly: boolean
   onCommit: (strokes: Stroke[], graphs: BoardImage[], background?: BoardImage) => void
+  onSelectGraph?: (id: string | null) => void
   onPointerInfo: (text: string) => void
 }
 
@@ -27,6 +29,7 @@ type Gesture = {
   stroke?: Stroke
   selectedId?: string
   selectedGraphId?: string
+  resizing?: boolean
   cropEnd?: Point
   original: Stroke[]
   current: Stroke[]
@@ -189,6 +192,14 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
       ctx.setLineDash([6 / p.scale, 4 / p.scale])
       ctx.strokeRect(selected.x, selected.y, selected.width, selected.height)
       ctx.setLineDash([])
+      const radius = 10 / p.scale
+      ctx.beginPath()
+      ctx.arc(selected.x + selected.width, selected.y + selected.height, radius, 0, Math.PI * 2)
+      ctx.fillStyle = '#ffffff'
+      ctx.fill()
+      ctx.lineWidth = 2 / p.scale
+      ctx.strokeStyle = '#496ce9'
+      ctx.stroke()
     }
   }, [])
 
@@ -295,6 +306,12 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
     return { x: (event.clientX - rect.left - offsetRef.current.x) / propsRef.current.scale, y: (event.clientY - rect.top - offsetRef.current.y) / propsRef.current.scale, pressure }
   }
 
+  const updateSelection = (id: string | null) => {
+    if (selectedGraphRef.current === id) return
+    selectedGraphRef.current = id
+    propsRef.current.onSelectGraph?.(id)
+  }
+
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (gestureRef.current || (event.pointerType === 'mouse' && event.button !== 0)) return
     const { tool, penOnly, strokes, graphs, color, width, scale, onPointerInfo } = propsRef.current
@@ -309,23 +326,30 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
     const mode: Tool = fingerPan ? 'pan' : tool
     const gesture: Gesture = { id: event.pointerId, mode, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
     const graphAtPoint = [...graphs].reverse().find((graph) => point.x >= graph.x && point.x <= graph.x + graph.width && point.y >= graph.y && point.y <= graph.y + graph.height)
-    selectedGraphRef.current = null
+    const previous = (mode === 'select' || mode === 'cut') && selectedGraphRef.current
+      ? graphs.find((graph) => graph.id === selectedGraphRef.current)
+      : undefined
+    const onHandle = !!previous && Math.hypot(point.x - (previous.x + previous.width), point.y - (previous.y + previous.height)) <= 18 / scale
+    if (!onHandle) updateSelection(null)
     if (mode === 'pen') gesture.stroke = { id: crypto.randomUUID(), color, width, points: [point] }
     if (mode === 'eraser') {
       gesture.current = strokes.filter((stroke) => !hit(stroke, point, 12 / scale))
       if (gesture.current.length === strokes.length && graphAtPoint) gesture.currentGraphs = graphs.filter((graph) => graph.id !== graphAtPoint.id)
     }
-    if (mode === 'select') {
+    if (onHandle && previous) {
+      gesture.selectedGraphId = previous.id
+      gesture.resizing = true
+      updateSelection(previous.id)
+    } else if (mode === 'select') {
       gesture.selectedId = [...strokes].reverse().find((stroke) => hit(stroke, point, 12 / scale))?.id
       if (!gesture.selectedId && graphAtPoint) {
         gesture.selectedGraphId = graphAtPoint.id
-        selectedGraphRef.current = graphAtPoint.id
+        updateSelection(graphAtPoint.id)
       }
-    }
-    if (mode === 'cut') {
+    } else if (mode === 'cut') {
       if (graphAtPoint) {
         gesture.selectedGraphId = graphAtPoint.id
-        selectedGraphRef.current = graphAtPoint.id
+        updateSelection(graphAtPoint.id)
       } else {
         gesture.cropEnd = point
       }
@@ -354,7 +378,15 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
       if ((gesture.mode === 'select' || gesture.mode === 'cut') && gesture.selectedGraphId) {
         const dx = point.x - gesture.start.x
         const dy = point.y - gesture.start.y
-        gesture.currentGraphs = gesture.originalGraphs.map((graph) => graph.id !== gesture.selectedGraphId ? graph : { ...graph, x: graph.x + dx, y: graph.y + dy })
+        if (gesture.resizing) {
+          const start = gesture.originalGraphs.find((graph) => graph.id === gesture.selectedGraphId)
+          if (start) {
+            const size = resizeFromCorner(start.width, start.height, dx, dy)
+            gesture.currentGraphs = gesture.originalGraphs.map((graph) => graph.id !== gesture.selectedGraphId ? graph : { ...graph, width: size.width, height: size.height })
+          }
+        } else {
+          gesture.currentGraphs = gesture.originalGraphs.map((graph) => graph.id !== gesture.selectedGraphId ? graph : { ...graph, x: graph.x + dx, y: graph.y + dy })
+        }
       }
       if (gesture.mode === 'cut' && !gesture.selectedGraphId) gesture.cropEnd = point
       if (gesture.mode === 'pan') {
@@ -388,7 +420,7 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
               try {
                 const cut = cutExercise(p.background, source, source.naturalWidth, source.naturalHeight, rect)
                 const graph = { id: crypto.randomUUID(), src: cut.src, x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-                selectedGraphRef.current = graph.id
+                updateSelection(graph.id)
                 p.onCommit(gesture.current, [...gesture.currentGraphs, graph], cut.background)
               } catch (reason) {
                 window.alert(reason instanceof Error ? reason.message : 'No se pudo recortar el ejercicio.')

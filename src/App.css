@@ -357,19 +357,21 @@ h1 span { color: #e8b44f; font-size: 18px; }
 .cursor-select { cursor: pointer; }
 .cursor-cut { cursor: crosshair; }
 .canvas-hint { position: absolute; left: 20px; top: 18px; color: #b9c3d3; font-size: 11px; pointer-events: none; }
-.canvas-controls {
+.canvas-controls,
+.selection-controls {
   position: absolute;
-  bottom: 16px;
-  right: 16px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 13px;
   box-shadow: var(--shadow-md);
   display: flex;
   align-items: center;
-  color: var(--text-3);
 }
+.canvas-controls { bottom: 16px; right: 16px; color: var(--text-3); }
+.selection-controls { bottom: 66px; right: 16px; z-index: 5; color: var(--text-2); }
+.selection-controls i { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
 .canvas-controls button,
+.selection-controls button,
 .page-nav button {
   border: 0;
   background: transparent;
@@ -382,6 +384,7 @@ h1 span { color: #e8b44f; font-size: 18px; }
   transition: background-color .15s ease, color .15s ease;
 }
 .canvas-controls button:hover:not(:disabled),
+.selection-controls button:hover:not(:disabled),
 .page-nav button:hover:not(:disabled) { color: var(--primary); background: var(--surface-2); }
 .canvas-controls span { font-size: 11px; min-width: 40px; text-align: center; font-weight: 700; color: var(--text-2); }
 .loading-board {

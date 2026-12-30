@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
-  ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
-  Hand, Maximize2, Minimize2, Minus, Moon, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Scissors, Sparkles, Sun, Trash2, Undo2,
+  ArrowDown, ArrowDownToLine, ArrowUp, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
+  Hand, Maximize2, Minimize2, Minus, Moon, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Scissors, Sparkles, Sun, Trash2, Undo2, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
+import { scaleGraphAroundCenter } from './canvas/graphTransform'
 import { loadPages, savePages } from './services/storage'
 import './App.css'
 
@@ -50,6 +51,7 @@ function App() {
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfError, setPdfError] = useState('')
   const [editingPageId, setEditingPageId] = useState<string | null>(null)
+  const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null)
   const [titleDraft, setTitleDraft] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 1024)
   const [theme, setTheme] = useState<Theme>(readTheme)
@@ -63,6 +65,8 @@ function App() {
   const page = pages.find((item) => item.id === pageId)
   const pageIndex = pages.findIndex((item) => item.id === pageId)
   const history = histories[pageId] ?? emptyHistory()
+  const selectedGraph = page?.graphs?.find((item) => item.id === selectedGraphId)
+  const showGraphControls = !!selectedGraph && (tool === 'select' || tool === 'cut')
 
   useEffect(() => {
     let active = true
@@ -169,6 +173,7 @@ function App() {
   const isNarrow = () => window.matchMedia('(max-width: 1024px)').matches
   const choosePage = (id: string) => {
     setPageId(id)
+    setSelectedGraphId(null)
     if (tool === 'cut' && !pages.find((item) => item.id === id)?.background) setTool('pen')
     if (isNarrow()) setSidebarOpen(false)
   }
@@ -176,6 +181,7 @@ function App() {
     const next = makePage()
     setPages((items) => [...items, next])
     setPageId(next.id)
+    setSelectedGraphId(null)
     if (tool === 'cut') setTool('pen')
     if (isNarrow()) setSidebarOpen(false)
   }
@@ -186,6 +192,7 @@ function App() {
     const next = remaining[Math.min(pageIndex, remaining.length - 1)]
     setPages(remaining)
     setPageId(next.id)
+    setSelectedGraphId(null)
     if (tool === 'cut' && !next.background) setTool('pen')
     setHistories((items) => {
       const copy = { ...items }
@@ -215,6 +222,7 @@ function App() {
     const fresh = makePage()
     setPages([fresh])
     setPageId(fresh.id)
+    setSelectedGraphId(null)
     setHistories({})
     setEditingPageId(null)
     setTool('pen')
@@ -236,6 +244,17 @@ function App() {
     })
     commit(page.strokes, [...(page.graphs ?? []), ...graphs])
     setInsertNotice(positions.every((position) => position.visible) ? '' : 'El resultado se agregó junto a la escritura, fuera de la vista. Usa la mano o aleja la pizarra para verlo.')
+  }
+
+  const scaleSelectedGraph = (factor: number) => {
+    if (!page || !selectedGraph) return
+    commit(page.strokes, (page.graphs ?? []).map((graph) => graph.id === selectedGraph.id ? scaleGraphAroundCenter(graph, factor) : graph))
+  }
+
+  const moveSelectedGraph = (direction: -1 | 1) => {
+    if (!page || !selectedGraph) return
+    const step = 60 / Math.max(0.2, scale)
+    commit(page.strokes, (page.graphs ?? []).map((graph) => graph.id === selectedGraph.id ? { ...graph, y: graph.y + direction * step } : graph))
   }
 
   const loadImportDocument = () => import('./services/importDocument')
@@ -400,15 +419,22 @@ function App() {
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
             {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsert={insertMath} /></Suspense>}
-            {tool === 'cut' && page?.background && <p className="cut-hint" role="status">Rodea un ejercicio con el lápiz o el dedo para recortarlo; después arrástralo a donde quieras. Para mover un ejercicio ya recortado, arrástralo directamente.</p>}
+            {tool === 'cut' && page?.background && <p className="cut-hint" role="status">Rodea un ejercicio con el lápiz o el dedo para recortarlo; después arrástralo a donde quieras. Usa el círculo de la esquina o los botones para agrandarlo, reducirlo, subirlo o bajarlo.</p>}
             {insertNotice && <p className="insert-notice" role="status">{insertNotice}</p>}
             <div className="canvas-container" ref={canvasContainerRef}>
-              {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onPointerInfo={setLastPointer} />}
+              {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onSelectGraph={setSelectedGraphId} onPointerInfo={setLastPointer} />}
               {!loaded && <div className="loading-board">{saveState}</div>}
               {page && !page.background && !page.strokes.length && !page.graphs?.length && <div className="canvas-hint">✦ &nbsp; Tu próxima gran idea comienza aquí</div>}
               <div className="canvas-controls">
                 <button aria-label="Alejar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10)) }}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10)) }}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { boardRef.current?.resetView(); const background = page?.background; const container = canvasContainerRef.current; if (background && container) { const next = fitBackgroundScale(container, background); fittedScaleRef.current = next; setScale(next) } else { fittedScaleRef.current = null; setScale(1) } }}><RotateCcw size={15} /></button>
               </div>
+              {showGraphControls && <div className="selection-controls" role="group" aria-label="Cambiar tamaño o mover la imagen">
+                <button aria-label="Reducir imagen" title="Reducir imagen" onClick={() => scaleSelectedGraph(1 / 1.2)}><ZoomOut size={16} /></button>
+                <button aria-label="Agrandar imagen" title="Agrandar imagen" onClick={() => scaleSelectedGraph(1.2)}><ZoomIn size={16} /></button>
+                <i aria-hidden="true" />
+                <button aria-label="Subir imagen" title="Subir imagen" onClick={() => moveSelectedGraph(-1)}><ArrowUp size={16} /></button>
+                <button aria-label="Bajar imagen" title="Bajar imagen" onClick={() => moveSelectedGraph(1)}><ArrowDown size={16} /></button>
+              </div>}
               {expanded && <div className="expanded-float">
                 <button className={`float-btn ${showMath ? 'active' : ''}`} aria-pressed={showMath} onClick={() => setShowMath((open) => !open)}><Sparkles size={15} /><span>Reconocer</span></button>
                 <button className="float-btn" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={openImportPicker}><FileUp size={15} /><span>{importing ? 'Importando…' : 'Importar'}</span></button>

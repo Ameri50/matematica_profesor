@@ -25,6 +25,9 @@ type Gesture = {
   id: number
   mode: Tool
   start: Point
+  last: Point
+  lastClient: { x: number; y: number }
+  touch?: boolean
   startOffset: { x: number; y: number }
   stroke?: Stroke
   selectedId?: string
@@ -35,6 +38,36 @@ type Gesture = {
   current: Stroke[]
   originalGraphs: BoardImage[]
   currentGraphs: BoardImage[]
+}
+
+type MultiPan = {
+  pointers: Map<number, { x: number; y: number }>
+  mid: { x: number; y: number }
+  startOffset: { x: number; y: number }
+}
+
+function midpoint(pointers: Map<number, { x: number; y: number }>): { x: number; y: number } {
+  let x = 0
+  let y = 0
+  for (const point of pointers.values()) { x += point.x; y += point.y }
+  const count = pointers.size || 1
+  return { x: x / count, y: y / count }
+}
+
+function placeSelectionControls(canvas: HTMLCanvasElement, selected: BoardImage, offset: { x: number; y: number }, scale: number, width: number, height: number) {
+  const bar = canvas.parentElement?.querySelector<HTMLElement>('.selection-controls')
+  if (!bar) return
+  const barWidth = bar.offsetWidth
+  const barHeight = bar.offsetHeight
+  if (!barWidth || !barHeight) return
+  const gap = 10
+  let left = offset.x + (selected.x + selected.width / 2) * scale - barWidth / 2
+  let top = offset.y + (selected.y + selected.height) * scale + gap
+  left = Math.max(8, Math.min(width - barWidth - 8, left))
+  if (top + barHeight > height - 8) top = offset.y + selected.y * scale - barHeight - gap
+  top = Math.max(8, Math.min(height - barHeight - 8, top))
+  bar.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
+  bar.style.visibility = 'visible'
 }
 
 function distance(point: Point, a: Point, b: Point) {
@@ -101,6 +134,7 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const propsRef = useRef(props)
   const gestureRef = useRef<Gesture | null>(null)
+  const panRef = useRef<MultiPan | null>(null)
   const offsetRef = useRef({ x: 0, y: 0 })
   const frameRef = useRef(0)
   const imagesRef = useRef(new Map<string, HTMLImageElement>())
@@ -173,7 +207,8 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
     ctx.translate(offset.x, offset.y)
     ctx.scale(p.scale, p.scale)
     if (gesture?.stroke) drawStroke(ctx, gesture.stroke)
-    if (gesture?.mode === 'cut' && gesture.cropEnd && !gesture.selectedGraphId && p.background) {
+    const cropPreview = gesture?.mode === 'cut' && !!gesture.cropEnd && !gesture.selectedGraphId && p.background
+    if (cropPreview && gesture?.cropEnd && p.background) {
       const rect = clampCrop(gesture.start, gesture.cropEnd, p.background)
       if (rect) {
         ctx.fillStyle = 'rgba(73, 108, 233, 0.12)'
@@ -186,7 +221,7 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
       }
     }
     const selected = graphs.find((graph) => graph.id === selectedGraphRef.current)
-    if (selected && (p.tool === 'select' || p.tool === 'cut') && !suppressSelectionRef.current) {
+    if (selected && (p.tool === 'select' || p.tool === 'cut') && !suppressSelectionRef.current && !cropPreview) {
       ctx.strokeStyle = '#496ce9'
       ctx.lineWidth = 2 / p.scale
       ctx.setLineDash([6 / p.scale, 4 / p.scale])
@@ -200,6 +235,10 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
       ctx.lineWidth = 2 / p.scale
       ctx.strokeStyle = '#496ce9'
       ctx.stroke()
+      placeSelectionControls(canvas, selected, offset, p.scale, width, height)
+    } else {
+      const bar = canvas.parentElement?.querySelector<HTMLElement>('.selection-controls')
+      if (bar) bar.style.visibility = 'hidden'
     }
   }, [])
 
@@ -313,24 +352,48 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
   }
 
   const pointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (gestureRef.current || (event.pointerType === 'mouse' && event.button !== 0)) return
+    const activePan = panRef.current
+    if (activePan) {
+      if (event.pointerType === 'touch') {
+        event.preventDefault()
+        event.currentTarget.setPointerCapture(event.pointerId)
+        activePan.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+        activePan.mid = midpoint(activePan.pointers)
+        activePan.startOffset = { ...offsetRef.current }
+      }
+      return
+    }
+    const activeGesture = gestureRef.current
+    if (activeGesture?.touch && event.pointerType === 'touch') {
+      // Un segundo dedo cancela el recorte o movimiento en curso y desplaza la pizarra.
+      event.preventDefault()
+      event.currentTarget.setPointerCapture(event.pointerId)
+      gestureRef.current = null
+      const pointers = new Map<number, { x: number; y: number }>([[activeGesture.id, activeGesture.lastClient], [event.pointerId, { x: event.clientX, y: event.clientY }]])
+      panRef.current = { pointers, mid: midpoint(pointers), startOffset: { ...offsetRef.current } }
+      schedule()
+      return
+    }
+    if (activeGesture || (event.pointerType === 'mouse' && event.button !== 0)) return
     const { tool, penOnly, strokes, graphs, color, width, scale, onPointerInfo } = propsRef.current
     const kind = event.pointerType === 'pen' ? 'Lápiz' : event.pointerType === 'touch' ? 'Dedo' : 'Ratón'
     onPointerInfo(`${kind}${event.pointerType === 'pen' && event.pressure > 0 && event.pressure !== 0.5 ? ' · presión detectada' : ''}`)
-    const touchTool = tool === 'pan' || tool === 'cut'
-    const fingerPan = penOnly && event.pointerType === 'touch' && !touchTool
-    if (penOnly && event.pointerType !== 'pen' && !touchTool && !fingerPan) return
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
     const point = pointFor(event)
-    const mode: Tool = fingerPan ? 'pan' : tool
-    const gesture: Gesture = { id: event.pointerId, mode, start: point, startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
     const graphAtPoint = [...graphs].reverse().find((graph) => point.x >= graph.x && point.x <= graph.x + graph.width && point.y >= graph.y && point.y <= graph.y + graph.height)
-    const previous = (mode === 'select' || mode === 'cut') && selectedGraphRef.current
+    const previous = (tool === 'select' || tool === 'cut') && selectedGraphRef.current
       ? graphs.find((graph) => graph.id === selectedGraphRef.current)
       : undefined
     const onHandle = !!previous && Math.hypot(point.x - (previous.x + previous.width), point.y - (previous.y + previous.height)) <= 18 / scale
-    if (!onHandle) updateSelection(null)
+    const touchTool = tool === 'pan' || tool === 'cut'
+    const fingerOnGraph = penOnly && event.pointerType === 'touch' && tool === 'select' && (!!graphAtPoint || onHandle)
+    const fingerPan = penOnly && event.pointerType === 'touch' && !touchTool && !fingerOnGraph
+    if (penOnly && event.pointerType !== 'pen' && !touchTool && !fingerPan && !fingerOnGraph) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const mode: Tool = fingerPan ? 'pan' : tool
+    const gesture: Gesture = { id: event.pointerId, mode, start: point, last: point, lastClient: { x: event.clientX, y: event.clientY }, touch: event.pointerType === 'touch', startOffset: { ...offsetRef.current }, original: strokes, current: strokes, originalGraphs: graphs, currentGraphs: graphs }
+    const startingCrop = mode === 'cut' && !graphAtPoint
+    if (!onHandle && !startingCrop) updateSelection(null)
     if (mode === 'pen') gesture.stroke = { id: crypto.randomUUID(), color, width, points: [point] }
     if (mode === 'eraser') {
       gesture.current = strokes.filter((stroke) => !hit(stroke, point, 12 / scale))
@@ -342,7 +405,8 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
       updateSelection(previous.id)
     } else if (mode === 'select') {
       gesture.selectedId = [...strokes].reverse().find((stroke) => hit(stroke, point, 12 / scale))?.id
-      if (!gesture.selectedId && graphAtPoint) {
+      if (graphAtPoint && (fingerOnGraph || !gesture.selectedId)) {
+        gesture.selectedId = undefined
         gesture.selectedGraphId = graphAtPoint.id
         updateSelection(graphAtPoint.id)
       }
@@ -359,6 +423,15 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
   }
 
   const pointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pan = panRef.current
+    if (pan?.pointers.has(event.pointerId)) {
+      event.preventDefault()
+      pan.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      const mid = midpoint(pan.pointers)
+      offsetRef.current = { x: pan.startOffset.x + (mid.x - pan.mid.x), y: pan.startOffset.y + (mid.y - pan.mid.y) }
+      schedule()
+      return
+    }
     const gesture = gestureRef.current
     if (!gesture || gesture.id !== event.pointerId) return
     event.preventDefault()
@@ -366,6 +439,8 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
     const events = nativeEvents?.length ? nativeEvents : [event.nativeEvent]
     for (const sample of events) {
       const point = pointFor(sample)
+      gesture.last = point
+      gesture.lastClient = { x: sample.clientX, y: sample.clientY }
       if (gesture.mode === 'pen') gesture.stroke?.points.push(point)
       if (gesture.mode === 'eraser') gesture.current = gesture.current.filter((stroke) => !hit(stroke, point, 12 / propsRef.current.scale))
       if (gesture.mode === 'select' && gesture.selectedId) {
@@ -400,6 +475,17 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
   }
 
   const finish = (event: ReactPointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    const pan = panRef.current
+    if (pan?.pointers.has(event.pointerId)) {
+      pan.pointers.delete(event.pointerId)
+      if (pan.pointers.size < 2) panRef.current = null
+      else {
+        pan.mid = midpoint(pan.pointers)
+        pan.startOffset = { ...offsetRef.current }
+      }
+      schedule()
+      return
+    }
     const gesture = gestureRef.current
     if (!gesture || gesture.id !== event.pointerId) return
     gestureRef.current = null
@@ -426,7 +512,7 @@ export const Board = memo(forwardRef<BoardHandle, Props>(function Board(props, r
                 window.alert(reason instanceof Error ? reason.message : 'No se pudo recortar el ejercicio.')
               }
             }
-          }
+          } else if (!rect) updateSelection(null)
         }
       }
       else if (gesture.mode === 'select' && (gesture.current !== gesture.original || gesture.currentGraphs !== gesture.originalGraphs)) propsRef.current.onCommit(gesture.current, gesture.currentGraphs)

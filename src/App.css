@@ -368,7 +368,7 @@ h1 span { color: #e8b44f; font-size: 18px; }
   align-items: center;
 }
 .canvas-controls { bottom: 16px; right: 16px; color: var(--text-3); }
-.selection-controls { bottom: 66px; right: 16px; z-index: 5; color: var(--text-2); }
+.selection-controls { left: 0; top: 0; z-index: 5; color: var(--text-2); visibility: hidden; padding: 2px; }
 .selection-controls i { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
 .canvas-controls button,
 .selection-controls button,
@@ -382,6 +382,16 @@ h1 span { color: #e8b44f; font-size: 18px; }
   place-items: center;
   border-radius: 10px;
   transition: background-color .15s ease, color .15s ease;
+}
+.selection-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .canvas-controls button:hover:not(:disabled),
 .selection-controls button:hover:not(:disabled),

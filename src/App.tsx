@@ -419,7 +419,7 @@ function App() {
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
             {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsert={insertMath} /></Suspense>}
-            {tool === 'cut' && page?.background && <p className="cut-hint" role="status">Rodea un ejercicio con el lápiz o el dedo para recortarlo; después arrástralo a donde quieras. Usa el círculo de la esquina o los botones para agrandarlo, reducirlo, subirlo o bajarlo.</p>}
+            {tool === 'cut' && page?.background && <p className="cut-hint" role="status">Rodea un ejercicio con el lápiz o el dedo para recortarlo; después arrástralo con el mismo dedo. Con dos dedos desplazas la página. Usa los botones debajo del recorte o el círculo de la esquina para agrandarlo o achicarlo.</p>}
             {insertNotice && <p className="insert-notice" role="status">{insertNotice}</p>}
             <div className="canvas-container" ref={canvasContainerRef}>
               {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onSelectGraph={setSelectedGraphId} onPointerInfo={setLastPointer} />}
@@ -429,8 +429,8 @@ function App() {
                 <button aria-label="Alejar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.max(.2, Math.round((n - .1) * 10) / 10)) }}><Minus size={16} /></button><span>{Math.round(scale * 100)}%</span><button aria-label="Acercar" onClick={() => { fittedScaleRef.current = null; setScale((n) => Math.min(3, Math.round((n + .1) * 10) / 10)) }}><Plus size={16} /></button><button aria-label="Restablecer vista" title="Restablecer vista" onClick={() => { boardRef.current?.resetView(); const background = page?.background; const container = canvasContainerRef.current; if (background && container) { const next = fitBackgroundScale(container, background); fittedScaleRef.current = next; setScale(next) } else { fittedScaleRef.current = null; setScale(1) } }}><RotateCcw size={15} /></button>
               </div>
               {showGraphControls && <div className="selection-controls" role="group" aria-label="Cambiar tamaño o mover la imagen">
-                <button aria-label="Reducir imagen" title="Reducir imagen" onClick={() => scaleSelectedGraph(1 / 1.2)}><ZoomOut size={16} /></button>
-                <button aria-label="Agrandar imagen" title="Agrandar imagen" onClick={() => scaleSelectedGraph(1.2)}><ZoomIn size={16} /></button>
+                <button aria-label="Achicar imagen" title="Achicar imagen" onClick={() => scaleSelectedGraph(1 / 1.2)}><ZoomOut size={16} /><span>Achicar</span></button>
+                <button aria-label="Agrandar imagen" title="Agrandar imagen" onClick={() => scaleSelectedGraph(1.2)}><ZoomIn size={16} /><span>Agrandar</span></button>
                 <i aria-hidden="true" />
                 <button aria-label="Subir imagen" title="Subir imagen" onClick={() => moveSelectedGraph(-1)}><ArrowUp size={16} /></button>
                 <button aria-label="Bajar imagen" title="Bajar imagen" onClick={() => moveSelectedGraph(1)}><ArrowDown size={16} /></button>

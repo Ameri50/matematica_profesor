@@ -595,6 +595,9 @@ h1 span { color: #e8b44f; font-size: 18px; }
   padding: 6px 11px;
 }
 .float-btn.active { color: #fff; background: var(--brand); border-color: var(--brand); }
+.float-btn:disabled { opacity: .55; }
+.board-expanded > .storage-error,
+.board-expanded > .import-notice { margin: 6px 10px 0; flex-shrink: 0; }
 
 /* ---------- Diálogo de ayuda ---------- */
 .dialog-backdrop {

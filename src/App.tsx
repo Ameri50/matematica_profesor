@@ -231,12 +231,21 @@ function App() {
     setInsertNotice(positions.every((position) => position.visible) ? '' : 'El resultado se agregó junto a la escritura, fuera de la vista. Usa la mano o aleja la pizarra para verlo.')
   }
 
+  const loadImportDocument = () => import('./services/importDocument')
+
+  const openImportPicker = () => {
+    if (!loaded || importing) return
+    // Empieza a cargar el módulo mientras el usuario elige el archivo.
+    void loadImportDocument().catch(() => {})
+    fileRef.current?.click()
+  }
+
   const importFile = async (file: File) => {
     setImportError('')
     setImportNotice('')
     setImporting(true)
     try {
-      const { importDocument } = await import('./services/importDocument')
+      const { importDocument } = await loadImportDocument()
       const imported = await importDocument(file, (done, total) => setImportNotice(`Importando página ${done} de ${total}…`))
       setPages((items) => [...items, ...imported])
       setPageId(imported[0].id)
@@ -244,7 +253,10 @@ function App() {
       if (/\.docx$/i.test(file.name)) setImportNotice('Word se convierte a páginas de imagen: el diseño y algunas fórmulas u objetos pueden cambiar o no aparecer. Comprueba el documento original.')
       setShowMath(false)
     } catch (reason) {
-      setImportError(reason instanceof Error ? `No se pudo importar el archivo: ${reason.message}` : 'No se pudo importar el archivo.')
+      const message = reason instanceof Error ? reason.message : ''
+      setImportError(/dynamically imported module|module script failed|error loading dynamically imported module|NetworkError|Failed to fetch/i.test(message)
+        ? 'No se pudo cargar el lector de PDF y Word. Comprueba tu conexión a Internet e inténtalo de nuevo.'
+        : reason instanceof Error ? `No se pudo importar el archivo: ${reason.message}` : 'No se pudo importar el archivo.')
     } finally {
       setImporting(false)
     }
@@ -296,6 +308,7 @@ function App() {
         <div className="top-actions"><span className="save-status"><i /><span className="save-status-text">{saveState}</span></span><span className="topbar-divider" aria-hidden="true" /><button className="icon-btn" aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button><button className="icon-btn" onClick={() => setHelp(true)} aria-label="Ayuda" title="Ayuda"><CircleHelp size={20} /></button></div>
       </header>
 
+      <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
       <main className="workspace">
         {sidebarOpen && <button className="sidebar-backdrop" aria-label="Cerrar espacio de trabajo" onClick={() => setSidebarOpen(false)} />}
         {sidebarOpen && <aside className="sidebar">
@@ -347,8 +360,7 @@ function App() {
             <div className="header-buttons">
               <button className="primary-button math-open" onClick={() => setShowMath((open) => !open)} aria-expanded={showMath}><Sparkles size={17} /> Reconocer y graficar</button>
               <div className="action-cluster">
-                <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void importFile(file) }} />
-                <button className="cluster-btn" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={() => fileRef.current?.click()}><FileUp size={16} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
+                <button className="cluster-btn" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={openImportPicker}><FileUp size={16} /><span>{importing ? 'Importando…' : 'Importar PDF o Word'}</span></button>
                 <button className="cluster-btn" aria-label="Exportar PDF" title="Exportar todas las páginas en PDF" disabled={!loaded || !pages.length || pdfExporting} onClick={() => void exportPdf()}><FileDown size={16} /><span>{pdfExporting ? 'Generando PDF…' : 'Exportar PDF'}</span></button>
                 <button className="cluster-btn" aria-label="Exportar PNG" title="Exportar la vista actual en PNG" disabled={!page} onClick={() => boardRef.current?.exportPng()}><ArrowDownToLine size={16} /><span>Exportar PNG</span></button>
               </div>
@@ -388,6 +400,7 @@ function App() {
               </div>
               {expanded && <div className="expanded-float">
                 <button className={`float-btn ${showMath ? 'active' : ''}`} aria-pressed={showMath} onClick={() => setShowMath((open) => !open)}><Sparkles size={15} /><span>Reconocer</span></button>
+                <button className="float-btn" aria-label="Importar PDF o Word" title="Importar PDF o Word" disabled={!loaded || importing} onClick={openImportPicker}><FileUp size={15} /><span>{importing ? 'Importando…' : 'Importar'}</span></button>
                 <button className="float-btn" onClick={toggleExpanded}><Minimize2 size={15} /><span>Reducir</span></button>
               </div>}
             </div>

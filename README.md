@@ -251,7 +251,10 @@ los trazos de la página, no el texto impreso del documento.
 Usa **Agrandar pizarra** para pasar a pantalla completa (oculta las barras del
 navegador cuando el dispositivo lo permite; Esc o **Reducir** para salir). En
 ese modo el panel **Reconocer y graficar** se abre como un panel flotante
-pequeño sobre la pizarra, que queda a pantalla completa. El selector
+pequeño sobre la pizarra, que queda a pantalla completa, y arriba a la derecha
+están los botones flotantes **Reconocer**, **Importar** y **Reducir**:
+**Importar** abre el mismo selector de PDF o Word sin salir de la pantalla
+completa. El selector
 **Estilo de pizarra** cambia el fondo. El fondo de
 un documento importado puede cubrir el estilo. **Exportar PNG** descarga solo
 el contenido visible de la página actual; **Exportar PDF** descarga todas las

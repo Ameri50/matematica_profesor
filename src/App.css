@@ -429,7 +429,7 @@ h1 span { color: #e8b44f; font-size: 18px; }
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   padding: 12px 16px;
-  max-height: 36dvh;
+  max-height: 42dvh;
   overflow: auto;
 }
 .math-panel-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
@@ -474,6 +474,33 @@ h1 span { color: #e8b44f; font-size: 18px; }
 }
 .gemini-key-hint { flex-basis: 100%; margin: 0; }
 .gemini-key-hint a { color: var(--primary); font-weight: 600; }
+.gemini-optional { flex-basis: 100%; font-size: 11px; color: var(--text-3); }
+.gemini-optional summary { cursor: pointer; }
+.gemini-optional .formula-correction { margin-top: 6px; }
+.diagram-result { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.diagram-result .primary-button { margin-top: 0; }
+.diagram-result .formula-correction { width: 100%; }
+.diagram-preview { margin: 2px 0; }
+.diagram-preview img { max-width: 240px; height: auto; }
+.diagram-title { margin: 2px 0 0; color: var(--text); font-size: 13px; font-weight: 700; }
+.diagram-explanation {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.diagram-expressions textarea {
+  min-width: 180px;
+  flex: 1;
+  border: 1px solid var(--input-border);
+  border-radius: 9px;
+  padding: 9px;
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  resize: vertical;
+}
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -551,6 +578,7 @@ h1 span { color: #e8b44f; font-size: 18px; }
 .board-expanded .math-panel > p.math-hint { display: none; }
 .board-expanded .math-panel .recognize-button { min-height: 34px; padding: 0 10px; font-size: 12px; }
 .board-expanded .math-panel .formula-correction { margin-top: 4px; }
+.board-expanded .math-panel .diagram-explanation { font-size: 11px; }
 
 .expanded-float { position: absolute; top: 10px; right: 10px; z-index: 9; display: flex; gap: 6px; }
 .float-btn {

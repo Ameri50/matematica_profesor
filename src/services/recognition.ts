@@ -2,11 +2,22 @@ const GEMINI_KEY = 'mathteacher-gemini-key'
 const LEGACY_URL_KEY = 'mathteacher-recognition-url'
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.7-flash']
 const GEMINI_PROMPT = [
-  'Transcribe a LaTeX la fórmula matemática escrita a mano que aparece en la imagen.',
-  'Devuelve únicamente la expresión LaTeX en una sola línea, sin explicaciones, sin texto adicional, sin delimitadores, sin dólares y sin cercas de código.',
-  'Respeta lo escrito tal cual: no resuelvas, no simplifiques y no cambies números ni signos. Usa letras normales para las variables (x, no \\times) y comandos LaTeX estándar como \\frac, \\sqrt, ^ y _.',
-  'Si no se distingue ninguna fórmula, responde exactamente: NONE',
-].join(' ')
+  'Analiza la imagen de la pizarra. Puede contener una fórmula matemática escrita a mano o un diagrama o esquema matemático dibujado a mano (ejes coordenados, rectas, curvas, puntos, figuras geométricas), aunque esté mal hecho, incompleto o torcido.',
+  'Devuelve únicamente un objeto JSON válido, sin cercas de código ni texto adicional, con una de estas formas:',
+  '{"kind":"formula","latex":"..."} si es una fórmula o ecuación aislada.',
+  '{"kind":"diagram","title":"...","expressions":["..."],"explanation":"..."} si es un diagrama, gráfica dibujada, esquema o figura.',
+  '{"kind":"none"} si no se distingue nada matemático.',
+  'Reglas:',
+  '- En "latex" y en cada elemento de "expressions" escribe LaTeX estándar en una sola línea, sin delimitadores ni dólares, con letras normales para las variables (x, y; no \\times) y comandos como \\frac, \\sqrt, ^ y _.',
+  '- Si es una fórmula aislada, respeta lo escrito tal cual: no resuelvas, no simplifiques y no cambies números ni signos.',
+  '- Si es un diagrama, interpreta la intención aunque el dibujo sea imperfecto y corrige lo que esté mal: identifica ejes, rectas, curvas, puntos y etiquetas (por ejemplo L_1, L_2, y_1, x_2). En "expressions" pon hasta 3 ecuaciones o funciones corregidas que representen el diagrama y se puedan graficar (por ejemplo "y = 2x + 1", "x^2 + y^2 = 4"); si es una figura geométrica sin ejes, deja la lista vacía.',
+  '- "title": título corto en español. "explanation": explicación breve en español (máximo 700 caracteres), en texto plano sin LaTeX, de qué representa el diagrama, qué se corrigió y la solución o conclusión matemática (intersecciones, pendientes, valores, etc.), con saltos de línea \\n entre ideas.',
+  '- En las expresiones usa solo x, y, números, + - * / ^, paréntesis, = y funciones como sin, cos, tan, sqrt, exp o log.',
+].join('\n')
+
+export type RecognitionResult =
+  | { kind: 'formula'; latex: string }
+  | { kind: 'diagram'; title: string; expressions: string[]; explanation: string }
 
 type GeminiResponse = {
   candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>
@@ -56,6 +67,61 @@ export function cleanLatex(raw: string): string {
   return text.trim()
 }
 
+function cleanExpressions(value: unknown): string[] {
+  const items = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\r?\n|;/) : []
+  const expressions: string[] = []
+  for (const item of items) {
+    if (typeof item !== 'string') continue
+    let expression = cleanLatex(item)
+    if (/^latex\s*:\s*/i.test(expression)) expression = expression.replace(/^latex\s*:\s*/i, '').trim()
+    const colon = expression.indexOf(':')
+    if (colon > 0 && colon < 24) expression = expression.slice(colon + 1).trim()
+    if (!expression || /^none$/i.test(expression) || expression.length > 200 || expressions.includes(expression)) continue
+    expressions.push(expression)
+    if (expressions.length >= 3) break
+  }
+  return expressions
+}
+
+function parseGeminiResult(raw: string): RecognitionResult {
+  let text = raw.trim()
+  const fence = text.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/)
+  if (fence) text = fence[1].trim()
+  const jsonMatch = text.startsWith('{') ? [text] : text.match(/\{[\s\S]*\}/)
+  if (jsonMatch) {
+    let data: unknown
+    try {
+      data = JSON.parse(jsonMatch[0])
+    } catch {
+      throw new Error('El reconocimiento no devolvió una respuesta válida. Inténtalo de nuevo.')
+    }
+    if (data && typeof data === 'object') {
+      const record = data as Record<string, unknown>
+      const kind = typeof record.kind === 'string' ? record.kind.toLowerCase() : ''
+      if (kind === 'none') throw new Error('No se pudo reconocer una fórmula o un diagrama. Prueba con algo más claro.')
+      if (kind === 'formula' && typeof record.latex === 'string') {
+        const latex = cleanLatex(record.latex)
+        if (!latex || /^none$/i.test(latex)) throw new Error('No se pudo reconocer una fórmula. Prueba con una fórmula más clara.')
+        if (latex.length > 300) throw new Error('La fórmula reconocida es demasiado larga. Prueba a escribirla en una sola línea.')
+        return { kind: 'formula', latex }
+      }
+      if (kind === 'diagram') {
+        const title = typeof record.title === 'string' ? record.title.trim().slice(0, 120) : ''
+        const explanation = typeof record.explanation === 'string' ? record.explanation.trim().slice(0, 1000) : ''
+        const expressions = cleanExpressions(record.expressions)
+        if (!explanation && !expressions.length) throw new Error('No se pudo reconocer el diagrama. Prueba a dibujarlo más grande y claro.')
+        return { kind: 'diagram', title, expressions, explanation }
+      }
+    }
+    throw new Error('El reconocimiento no devolvió una respuesta válida. Inténtalo de nuevo.')
+  }
+  // Compatibilidad: respuesta en texto plano con la fórmula o NONE.
+  const latex = cleanLatex(raw)
+  if (!latex || /^none$/i.test(latex)) throw new Error('No se pudo reconocer una fórmula o un diagrama. Prueba con algo más claro.')
+  if (latex.length > 300) throw new Error('La fórmula reconocida es demasiado larga. Prueba a escribirla en una sola línea.')
+  return { kind: 'formula', latex }
+}
+
 async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
   let binary = ''
@@ -66,7 +132,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary)
 }
 
-export async function recognizeWithGemini(image: Blob, apiKey: string): Promise<string> {
+export async function recognizeWithGemini(image: Blob, apiKey: string): Promise<RecognitionResult> {
   const key = apiKey.trim()
   if (!key) throw new Error('Pega tu clave personal de Gemini para reconocer la escritura. Se guarda solo en este dispositivo.')
   const data = await blobToBase64(image)
@@ -83,7 +149,12 @@ export async function recognizeWithGemini(image: Blob, apiKey: string): Promise<
             role: 'user',
             parts: [{ text: GEMINI_PROMPT }, { inlineData: { mimeType: 'image/png', data } }],
           }],
-          generationConfig: { temperature: 0, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } },
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 1200,
+            thinkingConfig: { thinkingBudget: 0 },
+            responseMimeType: 'application/json',
+          },
         }),
       })
     } catch {
@@ -98,10 +169,7 @@ export async function recognizeWithGemini(image: Blob, apiKey: string): Promise<
           ? 'Gemini no aceptó la imagen. Escribe la fórmula más clara y separada e inténtalo de nuevo.'
           : 'El reconocimiento no devolvió una fórmula válida. Vuelve a intentarlo.')
       }
-      const latex = cleanLatex(raw)
-      if (!latex || /^none$/i.test(latex)) throw new Error('No se pudo reconocer una fórmula. Prueba con una fórmula más clara.')
-      if (latex.length > 300) throw new Error('La fórmula reconocida es demasiado larga. Prueba a escribirla en una sola línea.')
-      return latex
+      return parseGeminiResult(raw)
     }
     lastStatus = response.status
     lastMessage = payload?.error?.message ?? ''

@@ -52,12 +52,18 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   encima) y la pizarra mantiene una capa en caché con el fondo, la cuadrícula,
   las imágenes y los trazos ya confirmados, de modo que escribir con el lápiz
   solo redibuja el trazo actual.
-- Reconocimiento de una fórmula manuscrita por página con tu propia clave de
+- Reconocimiento de una fórmula manuscrita o de un diagrama dibujado a mano
+  (ejes, rectas, curvas, puntos, figuras) por página, con tu propia clave de
   Google Gemini (gratuita y guardada solo en tu dispositivo; la escritura se
   envía directamente a Google Gemini con tu clave, sin servidores intermedios)
   o con un modelo que se ejecuta en tu computadora si abres la pizarra desde
-  ella (por defecto solo la última fórmula escrita; la fórmula y su gráfica se
-  agregan solas junto a la escritura y se pueden corregir) y gráfica
+  ella (el modelo local solo reconoce fórmulas). Por defecto se reconoce solo
+  la última fórmula escrita. Si es una fórmula se agregan solos la fórmula y su
+  gráfica; si es un diagrama, aunque esté imperfecto o mal hecho, se
+  interpreta, se corrige, se explica y se resuelven sus ecuaciones, y se
+  agregan la gráfica corregida, las fórmulas y una tarjeta con la explicación
+  junto a la escritura; todo se puede corregir o editar antes de volver a
+  agregarlo. Además hay gráfica
   automática de
   `y = f(x)`, una expresión de `x` o una ecuación como `2x + 1 = 0` (se
   grafican ambos lados y se marcan las intersecciones como soluciones).
@@ -113,16 +119,30 @@ Abre la aplicación en cualquier dispositivo (por ejemplo
 computadora), pulsa **Reconocer y graficar** y pega tu clave personal de
 Google AI Studio en **Clave personal de Gemini**. Cada persona usa su propia
 clave, que es gratuita en <https://aistudio.google.com/apikey>. La clave se
-guarda solo en el navegador de ese dispositivo y la imagen de la fórmula se
-envía directamente a Google Gemini con esa clave; no pasa por ningún servidor
-de la aplicación. Si la clave no es válida o se agotó la cuota, el panel lo
-indica. El resultado se revisa y corrige igual que con el modelo local.
+guarda solo en el navegador de ese dispositivo y la imagen de la fórmula o del
+diagrama se envía directamente a Google Gemini con esa clave; no pasa por
+ningún servidor de la aplicación. Si la clave no es válida o se agotó la cuota,
+el panel lo indica. El resultado se revisa y corrige igual que con el modelo
+local.
+
+Con Gemini también se leen **diagramas dibujados a mano** (ejes coordenados,
+rectas, curvas, puntos, figuras geométricas), aunque estén torcidos,
+incompletos o mal hechos: Gemini interpreta la intención, corrige lo que esté
+mal y devuelve un título, las ecuaciones corregidas y una explicación breve con
+la solución o conclusión. La aplicación agrega junto a los trazos la gráfica
+corregida, las fórmulas y una tarjeta con la explicación; en el panel puedes
+editar las ecuaciones y pulsar **Agregar corrección a la pizarra** para
+reemplazar el resultado. El modelo local de la computadora solo reconoce
+fórmulas; si dibujas diagramas y abres la pizarra desde el servidor local,
+puedes pegar tu clave de Gemini en **Leer también diagramas dibujados con
+Gemini (opcional)**: con clave se usa Gemini, sin clave se usa el modelo local
+(todo queda en tu equipo).
 
 ### Servidor local en tu computadora (privado, sin enviar nada a Internet)
 
 Si prefieres que el reconocimiento no salga de tu equipo, ejecuta el servidor
 local y abre la aplicación desde él: el panel detecta el servidor y usa el
-modelo UniMERNet automáticamente, sin pedir clave.
+modelo UniMERNet automáticamente, sin pedir clave (solo fórmulas).
 
 Se requiere Python 3.10 o 3.11. El modelo UniMERNet Tiny y su código tienen
 licencia Apache 2.0 y no requieren una API de pago. La primera instalación

@@ -14,6 +14,7 @@ if [ ! -f certs/mkcert-rootCA.crt ]; then
 fi
 
 echo "En la tablet abre: http://$IP:8089/mkcert-rootCA.crt"
+echo "Nota: scripts/serve-https.sh ya comparte la CA automáticamente en el puerto 8089."
 echo "Se descargará el certificado; luego instálalo como CA (ver README, sección tablet)."
 echo "Ctrl+C para cerrar cuando termine la descarga."
 exec python3 -m http.server 8089 --bind 0.0.0.0 --directory certs

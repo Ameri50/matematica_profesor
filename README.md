@@ -103,8 +103,10 @@ Se requiere Python 3.10 o 3.11. El modelo UniMERNet Tiny y su código tienen
 licencia Apache 2.0 y no requieren una API de pago. La primera instalación
 descarga dependencias y un modelo de aproximadamente 441 MB; se necesita
 espacio adicional para Python y PyTorch. El procesamiento es local; no se
-envían las imágenes a proveedores externos. La primera respuesta puede tardar
-porque el modelo debe cargarse en memoria. Para instalarlo desde la raíz:
+envían las imágenes a proveedores externos. El modelo se carga en segundo plano
+al iniciar el servidor (unos segundos), de modo que la primera fórmula suele
+responder de inmediato; si escribes mientras termina de cargar, esa primera
+respuesta puede tardar un poco más. Para instalarlo desde la raíz:
 
 ```sh
 python3.11 -m venv backend/.venv
@@ -144,18 +146,23 @@ Para desarrollo, `npm run dev` redirige `/api` al servidor local en el puerto
 
 Para usarlo desde una tablet en la misma red Wi-Fi, la computadora debe seguir
 encendida. En macOS, con [mkcert](https://github.com/FiloSottile/mkcert)
-instalado (`brew install mkcert`), ejecuta desde la raíz:
+instalado (`brew install mkcert`), ejecuta un solo comando desde la raíz:
 
 ```sh
 scripts/serve-https.sh
 ```
 
-El script genera el certificado para la IP Wi-Fi y el nombre `.local` de la
-computadora y muestra las direcciones `https://IP:8000` y
-`https://NOMBRE.local:8000`. Para que Chrome en la tablet confíe en el
-certificado, instala una sola vez la CA local: ejecuta en otra terminal
-`scripts/share-ca.sh` y abre en la tablet la dirección
-`http://IP:8089/mkcert-rootCA.crt` que muestra; luego en Android entra en
+El script hace todo lo necesario: compila la interfaz si el código cambió,
+cierra servidores anteriores, genera el certificado para la IP Wi-Fi actual y
+el nombre `.local` de la computadora, comparte la CA en el puerto 8089, precarga
+el modelo de reconocimiento en segundo plano y muestra las direcciones
+`https://IP:8000` y `https://NOMBRE.local:8000`. Si la IP de la computadora
+cambia, vuelve a ejecutarlo: el certificado se regenera y las direcciones se
+muestran actualizadas. Ctrl+C apaga el servidor y la compartición de la CA.
+
+Para que Chrome en la tablet confíe en el certificado, instala una sola vez la
+CA local: con el servidor encendido abre en la tablet la dirección
+`http://IP:8089/mkcert-rootCA.crt` que muestra el script; luego en Android entra en
 Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado →
 Certificado de CA y elige el archivo descargado. Después abre
 `https://IP:8000` en Chrome: el campo **Servidor de reconocimiento** no

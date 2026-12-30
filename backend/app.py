@@ -1,14 +1,17 @@
 import io
 import logging
 import os
+import time
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from PIL import Image, UnidentifiedImageError
 
 os.environ.setdefault("NO_ALBUMENTATIONS_UPDATE", "1")
@@ -18,14 +21,38 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL = ROOT / "backend" / "models" / "unimernet_tiny"
 DIST = ROOT / "dist"
 logger = logging.getLogger("mathteacher")
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Carga el modelo en segundo plano al arrancar para que la primera fórmula no espere.
+    if (MODEL / "unimernet_tiny.pth").is_file():
+        Thread(target=warm_up_model, daemon=True, name="warm-up").start()
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Mathteacher-Request"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 inference_lock = Lock()
+
+
+@app.middleware("http")
+async def cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path.startswith("/icons/") or path.startswith("/mathlive-fonts/"):
+        response.headers["Cache-Control"] = "public, max-age=604800"
+    elif not path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.get("/api/status")
@@ -91,6 +118,17 @@ def infer(image: Image.Image) -> str:
         model, processor = recognizer()
         with torch.inference_mode():
             return model.generate({"image": processor(image).unsqueeze(0)})["pred_str"][0].strip()
+
+
+def warm_up_model() -> None:
+    started = time.monotonic()
+    print("Cargando el modelo de reconocimiento…", flush=True)
+    try:
+        with inference_lock:
+            recognizer()
+        print(f"Modelo de reconocimiento listo en {time.monotonic() - started:.1f} s.", flush=True)
+    except Exception:
+        logger.exception("No se pudo precargar el modelo; se intentará al reconocer.")
 
 
 if (DIST / "assets").is_dir():

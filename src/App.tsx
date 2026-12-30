@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine, ChevronLeft, ChevronRight, CircleHelp, Eraser, FileDown, FileUp,
-  Hand, Maximize2, Minimize2, Minus, Moon, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Sparkles, Sun, Trash2, Undo2,
+  Hand, Maximize2, Minimize2, Minus, Moon, MousePointer2, PanelLeftClose, PanelLeftOpen, PenLine, Pencil, Plus, Redo2, RotateCcw, Scissors, Sparkles, Sun, Trash2, Undo2,
 } from 'lucide-react'
 import { Board } from './canvas/Board'
 import type { BoardHandle, BoardImage, BoardStyle, Page, Stroke, Tool } from './canvas/types'
@@ -18,12 +18,12 @@ const boardStyles: { value: BoardStyle; label: string }[] = [
   { value: 'paper', label: 'Papel crema' },
 ]
 
-type Content = { strokes: Stroke[]; graphs: BoardImage[] }
+type Content = { strokes: Stroke[]; graphs: BoardImage[]; background?: BoardImage }
 type History = { past: Content[]; future: Content[] }
 type Theme = 'light' | 'dark'
 const THEME_KEY = 'mathteacher-theme'
 const emptyHistory = (): History => ({ past: [], future: [] })
-const contentOf = (page: Page): Content => ({ strokes: page.strokes, graphs: page.graphs ?? [] })
+const contentOf = (page: Page): Content => ({ strokes: page.strokes, graphs: page.graphs ?? [], background: page.background })
 const fitBackgroundScale = (container: HTMLElement, background: BoardImage) =>
   Math.max(0.2, Math.min(1, (container.clientWidth - 20) / background.width))
 const readTheme = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
@@ -143,13 +143,15 @@ function App() {
     return () => observer.disconnect()
   }, [page?.background])
 
-  const commit = useCallback((strokes: Stroke[], graphs: BoardImage[]) => {
+  const commit = useCallback((strokes: Stroke[], graphs: BoardImage[], background?: BoardImage) => {
     if (!page) return
     setHistories((previous) => ({
       ...previous,
       [page.id]: { past: [...(previous[page.id]?.past ?? []), contentOf(page)].slice(-50), future: [] },
     }))
-    setPages((previous) => previous.map((item) => item.id === page.id ? { ...item, strokes, graphs } : item))
+    setPages((previous) => previous.map((item) => item.id === page.id
+      ? { ...item, strokes, graphs, ...(background !== undefined ? { background } : {}) }
+      : item))
   }, [page])
 
   const undo = () => {
@@ -167,20 +169,24 @@ function App() {
   const isNarrow = () => window.matchMedia('(max-width: 1024px)').matches
   const choosePage = (id: string) => {
     setPageId(id)
+    if (tool === 'cut' && !pages.find((item) => item.id === id)?.background) setTool('pen')
     if (isNarrow()) setSidebarOpen(false)
   }
   const addPage = () => {
     const next = makePage()
     setPages((items) => [...items, next])
     setPageId(next.id)
+    if (tool === 'cut') setTool('pen')
     if (isNarrow()) setSidebarOpen(false)
   }
   const removePage = () => {
     if (!page || !window.confirm('¿Eliminar esta página? No podrás recuperarla.')) return
     const remaining = pages.filter((item) => item.id !== page.id)
     if (!remaining.length) remaining.push(makePage())
+    const next = remaining[Math.min(pageIndex, remaining.length - 1)]
     setPages(remaining)
-    setPageId(remaining[Math.min(pageIndex, remaining.length - 1)].id)
+    setPageId(next.id)
+    if (tool === 'cut' && !next.background) setTool('pen')
     setHistories((items) => {
       const copy = { ...items }
       delete copy[page.id]
@@ -211,6 +217,7 @@ function App() {
     setPageId(fresh.id)
     setHistories({})
     setEditingPageId(null)
+    setTool('pen')
     setShowMath(false)
     setExpanded(false)
     setImportNotice('')
@@ -250,7 +257,9 @@ function App() {
       setPages((items) => [...items, ...imported])
       setPageId(imported[0].id)
       setImportNotice('')
-      if (/\.docx$/i.test(file.name)) setImportNotice('Word se convierte a páginas de imagen: el diseño y algunas fórmulas u objetos pueden cambiar o no aparecer. Comprueba el documento original.')
+      const moveHint = 'Para mover un ejercicio, pulsa «Mover ejercicio» y rodéalo con el lápiz o el dedo.'
+      if (/\.docx$/i.test(file.name)) setImportNotice(`Word se convierte a páginas de imagen: el diseño y algunas fórmulas u objetos pueden cambiar o no aparecer. Comprueba el documento original. ${moveHint}`)
+      else setImportNotice(`Página importada. ${moveHint}`)
       setShowMath(false)
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : ''
@@ -381,6 +390,7 @@ function App() {
                 <button className={`tool ${tool === 'eraser' ? 'selected' : ''}`} title="Borrar trazos o resultados" aria-label="Borrar trazos o resultados" aria-pressed={tool === 'eraser'} onClick={() => setTool('eraser')}><Eraser size={19} /></button>
                 <button className={`tool ${tool === 'select' ? 'selected' : ''}`} title="Seleccionar y mover trazos o resultados" aria-label="Seleccionar y mover trazos o resultados" aria-pressed={tool === 'select'} onClick={() => setTool('select')}><MousePointer2 size={19} /></button>
                 <button className={`tool ${tool === 'pan' ? 'selected' : ''}`} title="Mover pizarra" aria-label="Mover pizarra" aria-pressed={tool === 'pan'} onClick={() => setTool('pan')}><Hand size={19} /></button>
+                {page?.background && <button className={`tool cut-tool ${tool === 'cut' ? 'selected' : ''}`} title="Mover ejercicio del PDF o Word" aria-label="Mover ejercicio del PDF o Word" aria-pressed={tool === 'cut'} onClick={() => { setImportNotice(''); setTool(tool === 'cut' ? 'pen' : 'cut') }}><Scissors size={18} /><span>Mover ejercicio</span></button>}
               </div>
               <span className="divider" />
               <div className="tool-group colors">{colors.map((item) => <button key={item} className={`color ${color === item ? 'chosen' : ''}`} style={{ backgroundColor: item }} aria-label={`Color ${item}`} aria-pressed={color === item} onClick={() => { setColor(item); setTool('pen') }} />)}</div>
@@ -390,6 +400,7 @@ function App() {
               <div className="tool-group"><button className="tool" aria-label="Deshacer" title="Deshacer" onClick={undo} disabled={!history.past.length}><Undo2 size={19} /></button><button className="tool" aria-label="Rehacer" title="Rehacer" onClick={redo} disabled={!history.future.length}><Redo2 size={19} /></button></div>
             </div>
             {showMath && page && <Suspense fallback={<p className="math-loading">Cargando herramientas matemáticas…</p>}><MathPanel key={page.id} strokes={page.strokes} onClose={() => setShowMath(false)} onInsert={insertMath} /></Suspense>}
+            {tool === 'cut' && page?.background && <p className="cut-hint" role="status">Rodea un ejercicio con el lápiz o el dedo para recortarlo; después arrástralo a donde quieras. Para mover un ejercicio ya recortado, arrástralo directamente.</p>}
             {insertNotice && <p className="insert-notice" role="status">{insertNotice}</p>}
             <div className="canvas-container" ref={canvasContainerRef}>
               {page && <Board key={page.id} ref={boardRef} strokes={page.strokes} graphs={page.graphs ?? []} background={page.background} tool={tool} color={color} width={width} scale={scale} style={page.style ?? 'dots'} penOnly={penOnly} onCommit={commit} onPointerInfo={setLastPointer} />}

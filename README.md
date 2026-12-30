@@ -81,6 +81,12 @@ La aplicación debe abrirse al menos una vez en línea antes de usarse sin conex
   herramienta mano) para recorrer el resto de la página. Son imágenes, no
   documentos editables. La resolución es manual: no se
   reconocen ni resuelven automáticamente los ejercicios del documento.
+- Mover ejercicios de una página importada (PDF o Word): pulsa **Mover
+  ejercicio** (tijera), rodea el ejercicio con el lápiz o el dedo y queda
+  recortado como una imagen que puedes arrastrar a donde quieras con el lápiz o
+  el dedo; la zona de origen se rellena en blanco y **Deshacer** restaura la
+  página. Las anotaciones hechas con el lápiz encima no se recortan con la
+  imagen.
 - Vista ampliada y fondos de puntos, cuadrícula, rayas, blanco o papel crema,
   guardados por página.
 - Interfaz ordenada con modo claro y oscuro: el botón de luna o sol de la barra
@@ -239,6 +245,14 @@ cada una ajustada al ancho de la pizarra; desliza el dedo sobre la página para
 recorrerla, usa los botones de zoom (− / +) para acercarla o alejarla y el
 lápiz para escribir encima. El botón de restablecer vista vuelve a ajustar la
 página al ancho.
+
+Para mover un ejercicio de la página importada, pulsa **Mover ejercicio** en la
+barra de herramientas y rodea el ejercicio con el lápiz o el dedo (también
+funciona con el ratón). El ejercicio queda recortado como una imagen que puedes
+arrastrar con el lápiz o el dedo a cualquier parte de la página; la zona de
+origen se rellena de blanco. Para mover otro ejercicio ya recortado, arrástralo
+directamente. **Deshacer** devuelve la página y el ejercicio a su sitio
+original. La herramienta se oculta en páginas sin documento importado.
 
 Word se convierte a una representación simplificada: el diseño, los saltos de
 página, fórmulas de Word y otros objetos pueden cambiar o perderse. Comprueba

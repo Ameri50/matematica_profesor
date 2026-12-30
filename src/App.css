@@ -314,6 +314,15 @@ h1 span { color: #e8b44f; font-size: 18px; }
 }
 .tool:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .tool.selected { background: var(--primary-soft); color: var(--primary); }
+.tool.cut-tool { width: auto; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.cut-hint {
+  margin: 0;
+  padding: 7px 14px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
 .divider { height: 25px; width: 1px; background: var(--border); }
 .colors { gap: 9px; padding: 0 4px; }
 .color {
@@ -346,6 +355,7 @@ h1 span { color: #e8b44f; font-size: 18px; }
 .cursor-eraser { cursor: cell; }
 .cursor-pan { cursor: grab; }
 .cursor-select { cursor: pointer; }
+.cursor-cut { cursor: crosshair; }
 .canvas-hint { position: absolute; left: 20px; top: 18px; color: #b9c3d3; font-size: 11px; pointer-events: none; }
 .canvas-controls {
   position: absolute;
@@ -681,6 +691,8 @@ h1 span { color: #e8b44f; font-size: 18px; }
   .board-header p { display: none; }
   .cluster-btn span { display: none; }
   .cluster-btn { width: 36px; padding: 0; }
+  .tool.cut-tool { width: 38px; padding: 0; }
+  .tool.cut-tool span { display: none; }
   .toolbar { gap: 8px; padding: 6px 10px; }
   .divider { display: none; }
   .colors { gap: 8px; padding: 0 2px; }
